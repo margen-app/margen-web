@@ -99,6 +99,39 @@ await test('REST CRUD, dependencias y persistencia Android', async t=>{
       assert.equal(ack.id,id);
       assert.equal(ack.recibido_en,recibido_en);
     });
+    await t.test('Moderación de demostración, autorización y persistencia',async()=>{
+      const admin='clave-test-admin';
+      const path='usuarios/lucia/moderacion';
+      const suspend={estado:'suspendido',motivo:'Prueba de moderación',dias:7,version:0};
+      await expect(401,path,'POST',suspend,'clave-test-android');
+      await expect(422,path,'POST',{...suspend,dias:90},admin);
+      const race=await Promise.all([call(path,'POST',suspend,admin),call(path,'POST',suspend,admin)]);
+      assert.deepEqual(race.map(([status])=>status).sort(),[200,409]);
+      await close();await launch(true);
+      const found=await expect(200,'usuarios/lucia','GET',undefined,admin);
+      assert.equal(found.estado,'suspendido');
+      assert.ok(Date.parse(found.hasta)>Date.now());
+      assert.equal(found.historial.length,1);
+      await expect(200,path,'POST',{estado:'bloqueado',motivo:'Bloqueo de prueba',version:1},admin);
+      const restored=await expect(200,path,'POST',{estado:'activo',motivo:'Reactivación de prueba',version:2},admin);
+      assert.deepEqual(restored.historial.map(row=>row.estado),['activo','bloqueado','suspendido']);
+      assert.equal((await expect(200,'usuarios/renata','GET',undefined,admin)).actividad,null);
+    });
+    await t.test('Estadísticas por período y preferencias ficticias',async()=>{
+      const admin='clave-test-admin';
+      await expect(401,'estadisticas?dias=7','GET',undefined,'clave-test-android');
+      await expect(422,'estadisticas?dias=100','GET',undefined,admin);
+      const week=await expect(200,'estadisticas?dias=7','GET',undefined,admin);
+      const month=await expect(200,'estadisticas?dias=30','GET',undefined,admin);
+      assert.equal(week.actividad.length,7);
+      assert.equal(month.actividad.length,30);
+      assert.ok(month.importaciones>=week.importaciones);
+      assert.equal(month.demo,true);
+      assert.equal(month.importadores.reduce((sum,row)=>sum+row.total,0),month.importaciones);
+      assert.equal(month.formatos.reduce((sum,row)=>sum+row.completas,0),month.importaciones);
+      assert.equal(month.solicitudes.find(row=>row.accion==='speech').tokens,null);
+      assert.equal((await expect(200,'preferencias','GET',undefined,admin)).demo,true);
+    });
   } finally {
     await close();
     await rm(folder,{recursive:true,force:true,maxRetries:3,retryDelay:100});

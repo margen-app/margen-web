@@ -1,4 +1,5 @@
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { dashboardAnalytics, demoPreferences, demoUser, demoUsers, moderateDemo } from './analitica.mjs';
 
 const resources = {
   formatos: {
@@ -195,6 +196,32 @@ export function createAPI(db,env) {
       }
       if(url.pathname==='/api/v1/resumen' && req.method==='GET'){
         return send(res,200,{datos:await overview(db)});
+      }
+      if(url.pathname==='/api/v1/estadisticas' && req.method==='GET'){
+        const period = Number(url.searchParams.get('dias') ?? 30);
+        if (![7, 30, 90].includes(period)) fail(422,'Selecciona un período de 7, 30 o 90 días.');
+        return send(res,200,{datos:dashboardAnalytics(period)});
+      }
+      if(url.pathname==='/api/v1/preferencias' && req.method==='GET'){
+        return send(res,200,{datos:demoPreferences()});
+      }
+      if(url.pathname==='/api/v1/usuarios' && req.method==='GET'){
+        return send(res,200,{demo:true,datos:await demoUsers(db)});
+      }
+      const userRoute=url.pathname.match(/^\/api\/v1\/usuarios\/([a-z]+)(\/moderacion)?$/);
+      if(userRoute){
+        const [,id,moderation]=userRoute;
+        if (!moderation && req.method==='GET') {
+          const user=await demoUser(db,id);
+          if (!user) fail(404,'No se encontró el usuario de demostración.');
+          return send(res,200,{datos:user});
+        }
+        if (moderation && req.method==='POST') {
+          const result=await moderateDemo(db,id,await bodyOf(req));
+          if (result.message) fail(result.status,result.message);
+          return send(res,200,{datos:result.data});
+        }
+        fail(405,'Método no disponible para esta operación.');
       }
       const route=url.pathname.match(/^\/api\/v1\/([a-z]+)(?:\/([a-zA-Z0-9_-]+))?$/);
       if(!route || !Object.hasOwn(resources,route[1])) fail(404,'No se encontró este recurso.');

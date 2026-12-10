@@ -1,0 +1,65 @@
+.demo-note {
+  background: var(--peach);
+  border-radius: 14px;
+  color: #603917;
+  padding: 12px 15px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 0 0 15px;
+}
+.demo-note strong { margin-right: 7px; }
+.account-stats { margin: 0 0 15px; }
+.account-stats .stat { min-height: 95px; display: flex; justify-content: center; flex-direction: column; }
+.account-stats .stat strong { overflow-wrap: anywhere; }
+.account-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; margin-bottom: 14px; }
+.account-panel { padding: 17px; margin-bottom: 14px; }
+.account-charts .account-panel { margin: 0; }
+.chart-caption { color: var(--muted); font-size: 13px; line-height: 1.52; margin-top: 6px; }
+.chart-bars { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
+.chart-bars li { display: grid; grid-template-columns: minmax(80px, 0.85fr) minmax(50px, 1.2fr) auto; align-items: center; gap: 9px; min-height: 31px; font-size: 13px; }
+.chart-bars strong { font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+.chart-bars meter { width: 100%; height: 13px; border: 0; accent-color: #9860a6; }
+.chart-bars meter::-webkit-meter-bar { background: #f3ebf4; border: 0; border-radius: 20px; }
+.chart-bars meter::-webkit-meter-optimum-value { background: #985da5; border-radius: 20px; }
+.chart-bars meter::-moz-meter-bar { background: #985da5; border-radius: 20px; }
+.chart-bars .tr-link { min-height: 44px; }
+.activity-chart { width: 100%; height: auto; display: block; margin-top: 16px; }
+.chart-gridlines { stroke: #ebe3eb; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart-area { fill: #f4e8f6; }
+.chart-line { fill: none; stroke: #81528a; stroke-width: 2.5; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+.chart-endpoints { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.chart-data { font-size: 13px; color: #50335b; margin-top: 8px; }
+.chart-data summary { min-height: 44px; padding: 12px 0; cursor: pointer; }
+.chart-data ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; }
+.chart-data li { display: flex; justify-content: space-between; gap: 8px; padding: 6px; background: #f7f1f8; border-radius: 7px; }
+.chart-data p { line-height: 1.6; }
+.metric-options { display: flex; align-items: center; gap: 10px; margin: 10px 0 15px; font-size: 13px; font-weight: 700; flex-wrap: wrap; }
+.metric-options select { min-height: 44px; max-width: 100%; border-radius: 12px; border: 1px solid #e5d9e6; background: #fff; color: var(--ink); padding: 0 10px; }
+.account-table { margin-top: 8px; }
+.account-table td:last-child { width: auto; }
+.account-table.with-actions td:last-child { width: 58px; }
+.account-table .table-sub { display: block; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.badge[data-tone="activo"] { background: #e5f0e8; color: #305742; }
+.badge[data-tone="suspendido"] { background: #ffead9; color: #784820; }
+.badge[data-tone="bloqueado"] { background: #f9e5e9; color: #84273b; }
+.account-meta { display: flex; flex-wrap: wrap; gap: 15px 35px; font-size: 13px; }
+.account-meta dt { color: var(--muted); }
+.account-meta dd { margin: 5px 0 0; font-weight: 700; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-dialog { padding: 0 18px 16px; }
+.account-dialog .field { margin-top: 12px; }
+.streak-summary { display: flex; flex-wrap: wrap; gap: 17px; margin: 12px 0; font-size: 13px; }
+.streak-summary strong { font-size: 25px; letter-spacing: -.04em; margin-right: 3px; }
+.streak-map { display: grid; grid-template-columns: repeat(13, minmax(0, 22px)); grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: clamp(3px, .6vw, 6px); }
+.streak-map span { display: block; background: #f1ebf1; aspect-ratio: 1; border-radius: 4px; }
+.streak-map .opened { background: #a56db2; }
+
+@media (max-width: 1120px) { .account-charts { grid-template-columns: 1fr; } }
+@media (max-width: 590px) {
+  .account-panel { padding: 12px; }
+  .account-stats .stat strong { font-size: 22px; }
+  .account-table:not(.with-actions) td:last-child { position: static; padding: 4px 3px; text-align: left; }
+  .account-table:not(.with-actions) td:last-child::before { content: attr(data-label); color: var(--muted); font-size: 11px; font-weight: 700; margin-right: 7px; }
+  .account-table:not(.with-actions) td { padding-right: 3px; }
+  .account-table.with-actions td:last-child { width: auto; }
+}

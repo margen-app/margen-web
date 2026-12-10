@@ -24,6 +24,8 @@ export const models={
 
 const paths={
   home:'<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/>',
+  users:'<circle cx="9" cy="7" r="3"/><path d="M3 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M16 4a3 3 0 0 1 0 6m1 4a5 5 0 0 1 4 5v2"/>',
+  chart:'<path d="M3 3v17h18M8 16v-5m5 5V6m5 10V9"/>',
   library:'<path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l3-1 3 15-3 1z"/>',
   file:'<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h5"/>',
   bookmark:'<path d="M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z"/>',
@@ -49,6 +51,7 @@ const paths={
 export const icon=(key)=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[key]||paths.file)+'</svg>';
 export const navGroups=[
   ['General',[['inicio','Inicio','home']]],
+  ['Administración',[['usuarios','Usuarios','users'],['estadisticas','Estadísticas','chart'],['preferencias','Géneros literarios','library']]],
   ['Colecciones',[['documentos','Biblioteca','library'],['fragmentos','Fragmentos','file'],['progresos','Progreso de lectura','bookmark'],['repasos','Repasos','review'],['formatos','Formatos','layers']]],
   ['Integración',[['sincronizacion','Sincronización','arrows'],['servicios','Servicios API','code']]]
 ];

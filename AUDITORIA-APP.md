@@ -1,0 +1,28 @@
+# Auditoría de cuentas y estadísticas de Margen
+
+Se revisó la rama `main` en el commit [`75418c6`](https://github.com/margen-app/margen/commit/75418c63e787151d7ffa158e71e7203eb40b5e94). El repositorio contiene la app iOS y su backend Node.js. El portal ofrece una demostración separada. Las cuentas, la actividad, las respuestas de encuesta y la moderación de esta versión son ficticias.
+
+## Datos disponibles en la app
+
+| Función | Dato verificable | Vista que permite construir |
+| --- | --- | --- |
+| Cuentas | Supabase Auth gestiona correo y credenciales. `margen_accounts` vincula el UUID, el nombre visible opcional y las fechas del backend. | Búsqueda de cuentas, altas en el tiempo y ficha del usuario. Para un listado completo y la fecha de registro se debe consultar Auth del lado del servidor. |
+| Actividad | `app_active` registra la fecha local y la zona horaria de aperturas recibidas con consentimiento. | Cuentas activas distintas por día o período, última apertura recibida y calendario de actividad. |
+| Racha | iOS calcula la racha y el récord con aperturas diarias guardadas en el dispositivo. Una apertura ayer conserva la racha para hoy. | Racha observada y récord del historial recibido. La actividad previa al consentimiento o pendiente de sincronizar puede faltar. |
+| Importación | `import_finished` registra la operación, TXT, EPUB o PDF, el origen manual o de ejemplo y el resultado completado, fallido o cancelado. | Importaciones manuales completadas por usuario y formato, incidencias, cancelaciones y adopción de los ejemplos. |
+| Lectura | `reading_interval` registra tiempo con el lector visible en primer plano, sesión y formato. | Minutos observados, actividad por período y distribución por formato. |
+| Escucha | `listening_interval` registra tiempo de reproducción, sesión, formato y motor nativo o Deepgram. | Minutos por voz y formato. Lectura y escucha se presentan por separado porque pueden coincidir. |
+| Repaso | `review_started` y `review_completed` reportan cantidad de preguntas y, al terminar, duración. | Inicios, finalizaciones y duración media. Sin identificador de intento no hay una tasa de conversión exacta por intento. |
+| Servicios externos | `provider_usage` registra intentos de Pista, Claro, Explícalo tú, Repaso y voz, resultado, latencia y los tokens cuando se informan. | Uso por función, errores, latencia, tokens conocidos y solicitudes sin medición. Los intentos sin cuenta asociada se pueden contar de forma agregada. |
+
+Fuentes [contrato de estadísticas y consentimiento](https://github.com/margen-app/margen/blob/75418c63e787151d7ffa158e71e7203eb40b5e94/docs/accounts-and-analytics-plan.md#consentimiento-y-qu%C3%A9-se-env%C3%ADa), [esquema PostgreSQL](https://github.com/margen-app/margen/blob/75418c63e787151d7ffa158e71e7203eb40b5e94/backend/migrations/001_analytics.sql), [cálculo de racha](https://github.com/margen-app/margen/blob/75418c63e787151d7ffa158e71e7203eb40b5e94/Margen/Services/ReadingStreak.swift#L132) y [rutas del backend](https://github.com/margen-app/margen/blob/75418c63e787151d7ffa158e71e7203eb40b5e94/backend/app.mjs#L594).
+
+## Funciones que requieren ampliar la integración
+
+- **Suspender, bloquear y reactivar cuentas reales.** La web necesita un servicio administrativo autenticado con permisos por operador. El servidor debe aplicar el estado en Supabase Auth y verificarlo en las rutas autenticadas de Margen si el bloqueo debe ser inmediato. La verificación actual admite tokens ya emitidos hasta que expiran. Las funciones locales sin cuenta, como leer archivos importados, siguen disponibles en el dispositivo. Si se quieren limitar también funciones remotas que hoy admiten solicitudes anónimas, hay que cambiar su contrato de acceso. La demostración registra estado, motivo, duración y fecha en su base separada. [Flujo de cuenta y verificación](https://github.com/margen-app/margen/blob/75418c63e787151d7ffa158e71e7203eb40b5e94/docs/accounts-and-analytics-plan.md#backend)
+- **Modificar una racha.** Requeriría un estado sincronizado nuevo en iOS y una política para correcciones. La ficha actual permite consultarla y distingue la racha observada de la del iPhone.
+- **Libros subidos y biblioteca personal.** La app importa archivos localmente y el backend recibe resultados de importación. Los conteos representan operaciones terminadas, incluidos posibles archivos repetidos, y el repositorio no sincroniza títulos, inventarios ni texto. Las colecciones y la sincronización Android del portal corresponden a la integración académica, independiente del contrato iOS.
+- **Géneros literarios y desglose demográfico.** El contrato no guarda preferencia de lectura, género del documento, sexo ni género de la persona. La pantalla actual usa una encuesta ficticia y agregada. Para medir preferencias reales sería necesario definir una encuesta voluntaria, con respuesta declarada y una opción de no responder. Una importación por categoría mediría uso y una respuesta de encuesta mediría preferencia.
+- **Temas del lector, OCR, recordatorios, marcadores, subrayados y puntuaciones de Repaso.** Existen en iOS, pero el contrato actual no los incluye en estadísticas. Añadir métricas requiere eventos nuevos y revisión de qué debe salir del dispositivo. [Funciones de lectura](https://github.com/margen-app/margen/blob/75418c63e787151d7ffa158e71e7203eb40b5e94/docs/product.md#feature-behavior)
+
+Para pasar a datos reales, conserva la identidad de Supabase y el vínculo por UUID. Expón agregados desde un servicio autenticado que lea PostgreSQL en la red privada de Railway. Aplica el consentimiento original y conserva los motivos y operadores de moderación en un registro administrativo. Las credenciales de servicio están destinadas al servidor.

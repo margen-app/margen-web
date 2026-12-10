@@ -4,26 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Margen · Administración</title>
-<link rel="icon" href="/icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/styles.css">
-<script type="module" src="/app.js"></script>
+<link rel="icon" href="./margen-logo.png" type="image/png">
+<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./cuentas.css">
+<link rel="stylesheet" href="./portal.css">
+<script type="module" src="./app.js"></script>
 </head>
 <body>
 <a class="skip" href="#principal">Ir al contenido</a>
-<div class="shell">
-<aside class="sidebar" id="sidebar">
-  <a href="#inicio" class="brand"><img src="/icon.svg" width="44" height="44" alt=""><span><strong>Margen</strong><small>Administración</small></span></a>
-  <nav id="navigation" aria-label="Navegación principal"></nav>
-  <div class="sidebar-end"><span class="side-glyph" id="side-glyph"></span><div><strong>Servicio de datos</strong><span id="service-state">Comprobando conexión</span></div></div>
-</aside>
-<div class="workspace">
-  <header class="top"><button type="button" class="icon-btn menu-btn" id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="Abrir navegación"></button>
-    <div class="crumb"><span>Administración</span><span class="crumb-sep">/</span><strong id="crumb">Inicio</strong></div>
+<header class="portal-top">
+  <div class="nav-island">
+    <a href="#inicio" class="brand"><img src="./margen-logo.png" width="42" height="42" alt=""><strong>Margen</strong></a>
+    <nav class="nav-quick" id="nav-quick" aria-label="Navegación principal"></nav>
+    <button type="button" class="nav-menu" id="menu" aria-controls="nav-popover" aria-expanded="false" aria-label="Abrir navegación"></button>
     <a class="top-shortcut" href="#servicios">Servicios API <span id="external-icon"></span></a>
-  </header>
-  <main id="principal" tabindex="-1"></main>
-</div>
-</div>
+    <div class="nav-popover" id="nav-popover" hidden>
+      <nav id="navigation" aria-label="Todas las secciones"></nav>
+      <p class="nav-service"><span class="nav-status-dot" aria-hidden="true"></span><span id="service-state">Comprobando conexión</span></p>
+    </div>
+  </div>
+</header>
+  <main id="principal" tabindex="-1">
+    <section class="panel copy-panel" aria-labelledby="portal-entry">
+      <h1 id="portal-entry">Abre el portal desde el servidor</h1>
+      <p>Margen usa un servidor local para cargar la navegación y los datos.</p>
+      <p><a class="btn primary" href="http://127.0.0.1:4702/">Abrir Margen Administración</a></p>
+      <p>Si el enlace no carga, ejecuta <code>npm start</code> en la carpeta <code>margen-admin</code> y vuelve a abrirlo.</p>
+    </section>
+  </main>
 <button class="nav-shade" type="button" tabindex="-1" aria-label="Cerrar navegación" hidden></button>
 <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
 <p class="toast" id="toast" role="status" hidden></p>

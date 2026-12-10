@@ -6,6 +6,14 @@ Portal académico para administrar los documentos, el progreso de lectura y los 
 
 Desde la carpeta que contiene `package.json`, con Node.js 24 o posterior, ejecuta `npm start` y abre [el portal local](http://localhost:4702/). SQLite crea `.data/margen.sqlite` y carga las muestras una vez. El navegador usa la API del mismo origen. Ejecuta `npm test` para verificar el REST sobre una base temporal. Puedes definir `MARGEN_DB` con otra ruta y `MARGEN_SEED=0` antes de crear una base vacía.
 
+## Usuarios y estadísticas
+
+- **Usuarios** permite buscar cuentas de muestra, consultar la actividad, suspender por 1, 7 o 30 días, bloquear y reactivar. Las decisiones se guardan en `demo_moderacion` y se muestran en el historial del perfil.
+- **Estadísticas** aplica las categorías que usa la app a datos ficticios. La selección de período ofrece 7, 30 y 90 días. La racha observada y las importaciones por usuario se abren desde el perfil.
+- **Géneros literarios** muestra una encuesta ficticia. El gráfico por grupo calcula porcentajes sobre el total de respuestas de ese grupo.
+- La base local aplica la tabla nueva al iniciar. Para un despliegue **del portal** con PostgreSQL, vuelve a ejecutar `npm run migrate` sobre la base del portal. Mantén esta base de demostración separada de la base nativa de Margen.
+- La [auditoría del repositorio principal](AUDITORIA-APP.md) documenta los datos que ya existen y la integración pendiente con cuentas reales.
+
 ## Demostración
 
 1. Ejecuta `node demo-android.mjs` o abre **Sincronización → Simular envío Android**. El script repite el envío con el mismo UUID y muestra ambos acuses.

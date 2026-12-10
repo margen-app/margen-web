@@ -1,12 +1,15 @@
 import { estados, origenes, models, icon, navGroups } from './data.js';
+import { createAccountPages } from './cuentas.js';
+import { createHomePage } from './inicio.js';
 
 const main=document.querySelector('main');
 const nav=document.querySelector('#navigation');
-const crumb=document.querySelector('#crumb');
+const quickNav=document.querySelector('#nav-quick');
+const apiShortcut=document.querySelector('.top-shortcut');
 const dialog=document.querySelector('#dialog');
 const toastBox=document.querySelector('#toast');
 const menu=document.querySelector('#menu');
-const sidebar=document.querySelector('#sidebar');
+const popover=document.querySelector('#nav-popover');
 const shade=document.querySelector('.nav-shade');
 let revision=0;
 let requestContext;
@@ -15,6 +18,7 @@ let focusAfterDialog;
 let token=sessionStorage.getItem('margen-admin-key')||'';
 const listingState=new Map();
 const navigation=navGroups.flatMap(([,entries])=>entries);
+const quickDestinations=['inicio','usuarios','estadisticas','documentos'];
 const stamp=new Intl.DateTimeFormat('es-PE',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/Lima'});
 const e=value=>String(value??'').replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 const date=value=>value?stamp.format(new Date(value)):'—';
@@ -61,19 +65,18 @@ const notify=message=>{
 };
 
 function toggleMenu(open){
-  sidebar.classList.toggle('open',open);
+  popover.hidden=!open;
   shade.hidden=!open;
   menu.setAttribute('aria-expanded',String(open));
   menu.setAttribute('aria-label',open?'Cerrar navegación':'Abrir navegación');
-  if(open) nav.querySelector('[aria-current]')?.focus();
+  if(open) (nav.querySelector('[aria-current]')||nav.querySelector('a'))?.focus();
 }
-menu.innerHTML=icon('menu');
+menu.innerHTML=icon('menu')+'<span>Más</span>';
 menu.onclick=()=>toggleMenu(shade.hidden);
 shade.onclick=()=>{toggleMenu(false);menu.focus();};
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'&&!shade.hidden){toggleMenu(false);menu.focus();}
 });
-document.querySelector('#side-glyph').innerHTML=icon('link');
 document.querySelector('#external-icon').innerHTML=icon('up');
 document.querySelector('.skip').addEventListener('click',event=>{event.preventDefault();main.focus();});
 dialog.addEventListener('close',()=>focusAfterDialog?.isConnected&&focusAfterDialog.focus());
@@ -84,35 +87,20 @@ function openDialog(title,body){
   dialog.showModal();
 }
 
+const accountPages=createAccountPages({main,api,e,icon,buttons,head,date,empty,dialog,openDialog,notify});
+const homePage=createHomePage({main,api,e,icon,buttons,date,empty,models,estados,origenes,linkTo,label,context});
+
 function frame(key){
   nav.innerHTML=navGroups.map(([name,links])=>'<div class="nav-group"><p class="nav-label">'+e(name)+'</p>'+
     links.map(([id,text,glyph])=>'<a class="nav-link" href="#'+id+'" '+(key===id?'aria-current="page"':'')+'>'+icon(glyph)+e(text)+'<span class="nav-tail">'+icon('chevron')+'</span></a>').join('')+'</div>').join('');
-  crumb.textContent=navigation.find(([id])=>id===key)?.[1]||'Inicio';
-  document.title=crumb.textContent+' · Margen Administración';
-  toggleMenu(false);
-}
-
-function dashboard(data){
-  const stats=[['documentos','warm'],['fragmentos','lilac'],['progresos','rose'],['repasos','neutral']];
-  const activity=data.actividad.map(row=>{
-    const key=row.coleccion;
-    const kind=key==='documentos'?'Documento':key==='progresos'?'Progreso de lectura':'Repaso · '+row.aciertos+' de 3';
-    const info=key==='documentos'?estados[row.estado]:key==='progresos'?origenes[row.origen]:context(row);
-    return '<a class="event" href="'+linkTo(key,row)+'"><span class="stat-icon">'+icon(models[key].icon)+'</span><div><span class="event-title">'+e(label(row))+
-      '</span><span class="event-note">'+e(kind+' · '+info)+'</span></div><time datetime="'+e(row.actualizado_en)+'">'+e(date(row.actualizado_en))+'</time></a>';
+  quickNav.innerHTML=quickDestinations.map(id=>{
+    const [,label]=navigation.find(entry=>entry[0]===id);
+    return '<a href="#'+id+'" '+(key===id?'aria-current="page"':'')+'>'+e(label)+'</a>';
   }).join('');
-  main.innerHTML='<section class="hero"><div class="hero-copy"><span class="section-label">'+icon('home')+' Resumen de administración</span><h1>Panel de Margen</h1>'+
-    '<p>Gestiona la biblioteca, revisa el progreso de lectura y consulta los registros que llegan desde Android.</p>'+
-    '<div class="hero-actions">'+buttons.link('Ir a Biblioteca','#documentos','primary','library')+buttons.link('Ver sincronización','#sincronizacion','secondary','arrows')+'</div></div>'+
-    '<div class="hero-art"><img src="/book.svg" alt=""></div></section>'+
-    '<section class="stats" aria-label="Totales de la biblioteca">'+stats.map(([key,tone])=>'<a class="stat '+tone+'" href="#'+key+'"><span class="stat-icon">'+icon(models[key].icon)+
-      '</span><span class="stat-up">'+icon('up')+'</span><strong>'+e(data.totales[key])+'</strong><span>'+e(models[key].count)+'</span></a>').join('')+'</section>'+
-    '<div class="dash-lower"><section class="panel"><div class="panel-head"><h2>Actividad reciente</h2></div><div class="activity">'+
-      (activity||empty('Todavía no hay actividad','Los cambios guardados aparecerán aquí.'))+'</div></section>'+
-    '<section class="panel sync-preview"><span class="stat-icon">'+icon('phone')+'</span><h2>Sincronización con Android</h2><p><strong class="metric">'+(data.origenes.android||0)+
-      '</strong> '+((data.origenes.android||0)===1?'progreso recibido':'progresos recibidos')+'.</p><p>'+
-      (data.ultima_recepcion?'Última recepción en Lima: '+e(date(data.ultima_recepcion)):'Los progresos aparecerán al recibirlos en el servidor.')+'</p>'+
-      buttons.link('Ver registros','#sincronizacion','link','arrow')+'</section></div>';
+  if(key==='servicios')apiShortcut.setAttribute('aria-current','page');
+  else apiShortcut.removeAttribute('aria-current');
+  document.title=(navigation.find(([id])=>id===key)?.[1]||'Inicio')+' · Margen Administración';
+  toggleMenu(false);
 }
 
 function renderTable(rows,key){
@@ -326,7 +314,12 @@ function docs(){
     ['DELETE','/{colección}/{id}','Eliminar si las relaciones lo permiten.'],
     ['GET','/resumen','Leer totales y actividad reciente.'],
     ['GET','/salud','Comprobar el servidor y la base de datos.'],
-    ['POST','/sincronizacion/progresos','Recibir un progreso guardado en Android.']
+    ['POST','/sincronizacion/progresos','Recibir un progreso guardado en Android.'],
+    ['GET','/usuarios','Listar cuentas de demostración.'],
+    ['GET','/usuarios/{id}','Consultar el perfil, la actividad y el historial ficticios.'],
+    ['POST','/usuarios/{id}/moderacion','Suspender, bloquear o reactivar una cuenta de demostración.'],
+    ['GET','/estadisticas?dias=30','Consultar métricas de muestra para 7, 30 o 90 días.'],
+    ['GET','/preferencias','Consultar géneros literarios de una encuesta ficticia.']
   ];
   main.innerHTML=head('Servicios API','Portal y Android comparten el servicio REST JSON bajo /api/v1.',buttons.link('Ir a Sincronización','#sincronizacion','secondary','arrows'),'Integración')+
     '<section class="panel copy-panel"><h2>Recursos y operaciones</h2><p>Colecciones: formatos, documentos, fragmentos, progresos y repasos.</p></section>'+
@@ -363,9 +356,13 @@ async function route(){
   window.scrollTo(0,0);
   try {
     if(active==='inicio'){
-      const summary=await api('resumen',{signal});
-      if(version===revision)dashboard(summary.datos);
-    }else if(active==='servicios')docs();
+      await homePage(signal);
+    }else if(active==='usuarios'){
+      if(raw)await accountPages.profile(decodeURIComponent(raw),signal);
+      else await accountPages.users(signal);
+    }else if(active==='estadisticas')await accountPages.statistics(signal);
+    else if(active==='preferencias')await accountPages.preferences(signal);
+    else if(active==='servicios')docs();
     else if(active==='sincronizacion')await listing(active,'progresos',signal);
     else if(!raw)await listing(active,active,signal);
     else if(raw==='nuevo')await formView(active,null,signal);
@@ -383,6 +380,12 @@ async function route(){
 }
 
 window.addEventListener('hashchange',route);
-nav.addEventListener('click',event=>{if(event.target.closest('a'))toggleMenu(false);});
-api('salud').then(()=>document.querySelector('#service-state').textContent='Conexión activa').catch(()=>document.querySelector('#service-state').textContent='Conexión no disponible');
+nav.addEventListener('click',event=>{
+  if(event.target.closest('a')){toggleMenu(false);menu.focus();}
+});
+const serviceState=document.querySelector('#service-state');
+api('salud').then(()=>{
+  serviceState.textContent='Conexión activa';
+  serviceState.parentElement.dataset.online='true';
+}).catch(()=>serviceState.textContent='Conexión no disponible');
 route();

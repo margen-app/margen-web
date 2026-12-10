@@ -16,8 +16,8 @@ if(!['127.0.0.1','localhost','::1'].includes(host)){
 }
 const db=await connect();
 const api=createAPI(db,process.env);
-const files=new Set(['/index.html','/styles.css','/app.js','/data.js','/icon.svg','/book.svg','/font.woff2','/font-license.txt']);
-const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.woff2':'font/woff2','.txt':'text/plain'};
+const files=new Set(['/index.html','/styles.css','/app.js','/data.js','/cuentas.js','/cuentas.css','/inicio.js','/portal.css','/margen-logo.png','/icon.svg','/book.svg','/font.woff2','/font-license.txt']);
+const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain'};
 const server=createServer(async (req,res)=>{
   const url=new URL(req.url,'http://localhost');
   res.setHeader('X-Content-Type-Options','nosniff');

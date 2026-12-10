@@ -56,3 +56,14 @@ CREATE INDEX IF NOT EXISTS documentos_formato ON documentos(formato_id);
 CREATE INDEX IF NOT EXISTS progresos_fragmento ON progresos(fragmento_id, documento_id);
 CREATE INDEX IF NOT EXISTS progresos_recibido ON progresos(recibido_en);
 CREATE INDEX IF NOT EXISTS repasos_progreso ON repasos(progreso_id);
+
+CREATE TABLE IF NOT EXISTS demo_moderacion (
+  usuario_id TEXT NOT NULL,
+  version INTEGER NOT NULL CHECK (version > 0),
+  estado TEXT NOT NULL CHECK (estado IN ('activo','suspendido','bloqueado')),
+  motivo TEXT NOT NULL,
+  hasta TEXT,
+  fecha TEXT NOT NULL,
+  PRIMARY KEY (usuario_id, version),
+  CHECK ((estado = 'suspendido' AND hasta IS NOT NULL) OR (estado <> 'suspendido' AND hasta IS NULL))
+);
