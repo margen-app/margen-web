@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Margen · Administración</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#principal">Ir al contenido</a>
+<div class="shell">
+<aside class="sidebar" id="sidebar">
+  <a href="#inicio" class="brand"><img src="/icon.svg" width="44" height="44" alt=""><span><strong>Margen</strong><small>Administración</small></span></a>
+  <nav id="navigation" aria-label="Navegación principal"></nav>
+  <div class="sidebar-end"><span class="side-glyph" id="side-glyph"></span><div><strong>Servicio de datos</strong><span id="service-state">Comprobando conexión</span></div></div>
+</aside>
+<div class="workspace">
+  <header class="top"><button type="button" class="icon-btn menu-btn" id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="Abrir navegación"></button>
+    <div class="crumb"><span>Administración</span><span class="crumb-sep">/</span><strong id="crumb">Inicio</strong></div>
+    <a class="top-shortcut" href="#servicios">Servicios API <span id="external-icon"></span></a>
+  </header>
+  <main id="principal" tabindex="-1"></main>
+</div>
+</div>
+<button class="nav-shade" type="button" tabindex="-1" aria-label="Cerrar navegación" hidden></button>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<p class="toast" id="toast" role="status" hidden></p>
+</body>
+</html>

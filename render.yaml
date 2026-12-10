@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: margen-admin
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/v1/salud
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: NODE_VERSION
+        value: 24.20.0
+      - key: DATABASE_URL
+        sync: false
+      - key: MARGEN_ADMIN_TOKEN
+        generateValue: true
+      - key: MARGEN_MOBILE_TOKEN
+        generateValue: true
