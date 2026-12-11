@@ -1,13 +1,12 @@
 import { estados, origenes, models, icon, navGroups } from './data.js';
 import { createAccountPages } from './cuentas.js';
-import { createHomePage } from './inicio.js';
+import { createHomePage, bookLandscape } from './inicio.js';
 import { createStatisticsPage } from './estadisticas.js';
 
 const main=document.querySelector('main');
 const nav=document.querySelector('#navigation');
 const quickNav=document.querySelector('#nav-quick');
 const apiShortcut=document.querySelector('.top-shortcut');
-const accessPreview=document.querySelector('.portal-access');
 const signout=document.querySelector('#signout');
 const dialog=document.querySelector('#dialog');
 const toastBox=document.querySelector('#toast');
@@ -18,7 +17,6 @@ let revision=0;
 let requestContext;
 let toastTimer;
 let focusAfterDialog;
-let token=sessionStorage.getItem('margen-admin-key')||'';
 let production=false;
 let operator=null;
 const listingState=new Map();
@@ -36,11 +34,12 @@ async function api(path, options={}) {
   const method=options.method||'GET';
   const response=await fetch('/api/v1/'+path,{
     method, signal:options.signal,
-    headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(!production&&token?{Authorization:'Bearer '+token}:{})},
+    headers:options.body?{'Content-Type':'application/json'}:{},
     body:options.body?JSON.stringify(options.body):undefined
   });
   const payload=await response.json();
   if(!response.ok){
+    if(response.status===401&&path!=='sesion'&&operator&&!options.signal?.aborted){operator=null;credentials();}
     const error=new Error(payload.error?.mensaje||'No se pudo completar la operación.');
     error.status=response.status;
     error.fields=payload.error?.campos||{};
@@ -107,9 +106,8 @@ function frame(key){
   if(key==='servicios')apiShortcut.setAttribute('aria-current','page');
   else apiShortcut.removeAttribute('aria-current');
   document.title=(navigation.find(([id])=>id===key)?.[1]||'Inicio')+' · Margen Administración';
-  quickNav.hidden=menu.hidden=apiShortcut.hidden=production&&!operator;
-  accessPreview.hidden=production||key==='acceso';
-  signout.hidden=!production||!operator;
+  quickNav.hidden=menu.hidden=apiShortcut.hidden=signout.hidden=!operator;
+  document.body.classList.toggle('portal-locked',!operator);
   toggleMenu(false);
 }
 
@@ -352,46 +350,33 @@ function docs(){
 }
 
 function credentials(){
-  if(production){
-    operator=null;
-    dialog.close();
-    frame('inicio');
-    showLogin(false);
-    const form=main.querySelector('form');
-    form.onsubmit=async event=>{
-      event.preventDefault();
-      const button=form.querySelector('button');
-      button.disabled=true;
-      const feedback=form.querySelector('.form-error');
-      try{
-        const result=await api('sesion',{method:'POST',body:{correo:form.elements.correo.value,clave:form.elements.clave.value}});
-        operator=result.usuario;
-        if(location.hash==='#acceso')location.hash='#inicio';
-        else route();
-      }catch(error){feedback.textContent=error.message;}
-      finally{form.elements.clave.value='';button.disabled=false;}
-    };
-    return;
-  }
-  main.innerHTML=head('Acceso al portal','Ingresa la clave administrativa configurada en el servidor.')+
-    '<form class="panel form"><div class="field"><label for="key">Clave administrativa</label><input id="key" type="password" required autocomplete="current-password"></div><div class="form-actions"><button class="btn primary">Acceder</button></div></form>';
-  main.querySelector('form').onsubmit=event=>{
-    event.preventDefault();
-    token=main.querySelector('input').value.trim();
-    sessionStorage.setItem('margen-admin-key',token);
-    route();
-  };
-}
-
-function showLogin(preview){
+  requestContext?.abort();
+  operator=null;
+  dialog.close();
+  frame('acceso');
   document.title='Acceso · Margen Administración';
-  const fields='<div class="field"><label for="correo">Correo electrónico</label><input type="email" id="correo" name="correo" autocomplete="username" required maxlength="254" placeholder="tu@correo.com"'+(preview?' disabled':'')+'></div>'+
-    '<div class="field"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" required maxlength="1024" autocomplete="current-password"'+(preview?' disabled':'')+'></div>';
-  main.innerHTML='<section class="portal-access-view" aria-labelledby="access-title"><div class="access-art" aria-hidden="true"><span></span><img src="./margen-logo.png" alt="" width="360" height="360"></div>'+
-    '<div class="access-content"><p class="section-label">'+(preview?'Vista previa del acceso':'Margen · Administración')+'</p><h1 id="access-title">Iniciar sesión</h1><p>'+ (preview?'Así se ve el acceso con Supabase en producción. El panel de demostración abre sin credenciales.':'Usa la cuenta de Supabase que el equipo autorizó para administrar Margen.')+'</p>'+
-    (preview?'<div class="access-form">'+fields+buttons.link('Volver al panel de demostración','#inicio','primary','arrow')+'</div>':'<form class="access-form">'+fields+'<p class="form-error" role="alert"></p><button class="btn primary">Entrar al panel</button></form>')+'</div></section>';
+  main.innerHTML=`<section class="portal-access-view" aria-labelledby="access-title">${bookLandscape('access-art')}
+    <div class="access-content"><p class="hero-caption">${icon('library')} Portal administrativo</p><h1 id="access-title">Iniciar sesión</h1><p>${production?'Usa la cuenta de Supabase que el equipo autorizó para administrar Margen.':'Ingresa con la cuenta de la demostración local.'}</p>
+    <form class="access-form"><div class="field"><label for="correo">Correo electrónico</label><input type="email" id="correo" name="correo" autocomplete="username" required maxlength="254" placeholder="${production?'tu@correo.com':'demo@margen.local'}"></div>
+    <div class="field"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" required maxlength="1024" autocomplete="current-password"></div>
+    <p class="form-error" role="alert"></p><button class="btn orange">Entrar al panel ${icon('arrow')}</button></form>${production?'':'<p class="access-note">Correo: <strong>demo@margen.local</strong>. Usa la clave configurada para la demostración local.</p>'}</div></section>`;
   main.focus({preventScroll:true});
   window.scrollTo(0,0);
+  const form=main.querySelector('form');
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const button=form.querySelector('button');
+    const feedback=form.querySelector('.form-error');
+    button.disabled=true;
+    feedback.textContent='';
+    try{
+      const result=await api('sesion',{method:'POST',body:{correo:form.elements.correo.value,clave:form.elements.clave.value}});
+      operator=result.usuario;
+      if(location.hash==='#acceso')location.hash='#inicio';
+      else route();
+    }catch(error){feedback.textContent=error.message;}
+    finally{form.elements.clave.value='';button.disabled=false;}
+  };
 }
 
 async function route(){
@@ -400,8 +385,7 @@ async function route(){
   const signal=requestContext.signal;
   const version=++revision;
   const [key='inicio',raw='',mode='']=location.hash.slice(1).split('/');
-  if(production&&!operator)return credentials();
-  if(!production&&key==='acceso'){frame('acceso');showLogin(true);return;}
+  if(!operator)return credentials();
   const allowed=!production||['inicio','usuarios','estadisticas','servicios'].includes(key);
   const active=allowed&&navigation.some(([id])=>id===key)?key:'inicio';
   frame(active);

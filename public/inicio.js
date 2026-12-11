@@ -3,6 +3,8 @@ const percent = new Intl.NumberFormat('es-PE', { style: 'percent', maximumFracti
 const shortDay = new Intl.DateTimeFormat('es-PE', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const dayLabel = iso => shortDay.format(new Date(`${iso}T00:00:00Z`));
 
+export const bookLandscape = (extraClass = '') => `<div class="hero-landscape ${extraClass}" aria-hidden="true"><span class="landscape-sun"></span><span class="hill hill-far"></span><span class="hill hill-near"></span><span class="hill hill-peach"></span><span class="landscape-spark spark-top">✧</span><span class="landscape-spark spark-left">✧</span><span class="landscape-spark spark-right">✧</span><img src="./book.svg" alt="" width="170" height="150"></div>`;
+
 const folders = [
   ['usuariosActivos', 'Lectores activos', 'apricot', 'users', '#usuarios'],
   ['importaciones', 'Importaciones manuales', 'lavender', 'library', '#estadisticas'],
@@ -77,7 +79,7 @@ export function createHomePage({ main, api, e, icon, buttons, date, empty, model
         <time datetime="${e(row.actualizado_en)}">${e(date(row.actualizado_en))}</time></a>`;
     }).join('');
     main.innerHTML = `<section class="portal-hero" aria-labelledby="home-title">
-      <div class="hero-landscape" aria-hidden="true"><span class="landscape-sun"></span><span class="hill hill-far"></span><span class="hill hill-near"></span><span class="hill hill-peach"></span><span class="landscape-spark spark-top">✧</span><span class="landscape-spark spark-left">✧</span><span class="landscape-spark spark-right">✧</span><img src="./book.svg" alt="" width="170" height="150"></div>
+      ${bookLandscape()}
       <div class="hero-message"><span class="hero-caption">${icon('library')} Margen · Administración</span><h1 id="home-title">Resumen del<br><em>portal</em></h1>
       <p>Lectores, libros y actividad de Margen en un solo lugar.</p>
       <div class="hero-cta">${buttons.link('Ver actividad', '#estadisticas', 'primary', 'chart')}${buttons.link('Ver usuarios', '#usuarios', 'secondary', 'users')}</div></div>

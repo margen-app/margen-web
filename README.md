@@ -6,6 +6,8 @@ Portal académico para administrar los documentos, el progreso de lectura y los 
 
 Desde la carpeta que contiene `package.json`, con Node.js 24 o posterior, ejecuta `npm start` y abre [el portal local](http://localhost:4702/). SQLite crea `.data/margen.sqlite` y carga las muestras una vez. El navegador usa la API del mismo origen. Ejecuta `npm test` para verificar el REST sobre una base temporal. Puedes definir `MARGEN_DB` con otra ruta y `MARGEN_SEED=0` antes de crear una base vacía.
 
+Entra con `demo@margen.local` y la clave generada para este equipo en `.data/clave-local.txt`. Si configuraste `MARGEN_ADMIN_TOKEN`, usa ese valor. La demo de Android usa otra clave en `.data/clave-android.txt`, o `MARGEN_MOBILE_TOKEN` si está definido. Con `MARGEN_DB` personalizado, los archivos de claves se guardan junto a esa base. Los archivos locales de credenciales permanecen fuera de Git. El modo de producción usa Supabase Auth.
+
 ## Usuarios y estadísticas
 
 - **Usuarios** permite buscar cuentas de muestra, consultar la actividad, suspender por 1, 7 o 30 días, bloquear y reactivar. Las decisiones se guardan en `demo_moderacion` y se muestran en el historial del perfil.
@@ -24,7 +26,7 @@ Desde la carpeta que contiene `package.json`, con Node.js 24 o posterior, ejecut
 
 1. Crea PostgreSQL en Neon Free, instala las dependencias con `npm ci` y configura `DATABASE_URL` con la URL SSL de Neon. Ejecuta `npm run migrate -- --seed`. Omite `--seed` para una base vacía. Puedes aplicar `sql/schema.sql` y después `sql/seed.sql` desde el editor SQL de Neon. [Planes de Neon](https://neon.com/docs/introduction/plans) · [Conexión a PostgreSQL](https://neon.com/docs/connect/connect-from-any-app)
 2. En Render, crea un **Web Service Free** con raíz `margen-admin`, build `npm ci`, arranque `npm start` y health check `/api/v1/salud`. Configura `HOST=0.0.0.0`, `DATABASE_URL` y dos claves distintas, `MARGEN_ADMIN_TOKEN` y `MARGEN_MOBILE_TOKEN`. Render proporciona el puerto. Si publicas esta carpeta como raíz de un repositorio, también puedes aplicar `render.yaml`. El servicio gratuito puede quedar en pausa por inactividad. [Servicios gratuitos de Render](https://render.com/docs/free)
-3. Abre el portal HTTPS y usa la clave administrativa cuando se solicite. Configura Android con la URL HTTPS y su credencial de envío. Las claves compartidas son para la presentación académica. Para uso real, usa autenticación administrativa y credenciales por dispositivo. Mantén los secretos fuera del repositorio y del APK.
+3. Abre el portal HTTPS e ingresa con `demo@margen.local` y la clave administrativa. En alojamientos sin `RENDER_EXTERNAL_URL`, configura `MARGEN_DEMO_ORIGIN` con el origen HTTPS del portal. Configura Android con la URL HTTPS y su credencial de envío. Las claves compartidas son para la presentación académica. Para uso real, usa autenticación administrativa y credenciales por dispositivo. Mantén los secretos fuera del repositorio y del APK.
 
 **Pendiente externo:** crear los servicios, configurar las credenciales y probar la API con PostgreSQL alojado. El adaptador y la migración están implementados. Las pruebas locales se ejecutaron con SQLite.
 

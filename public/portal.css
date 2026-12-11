@@ -57,14 +57,15 @@ body { background: radial-gradient(ellipse 67% 340px at 100% 0%, #f4e0ef, transp
 .nav-island .top-shortcut { min-height: 44px; margin: 0; padding: 0 13px; background: var(--ink); color: #fff9f2; border: 0; }
 .nav-island .top-shortcut:hover { background: #543451; }
 .nav-island .top-shortcut[aria-current] { box-shadow: 0 0 0 2px #d8b4e4; }
-.portal-signout, .portal-access { flex: none; }
-.portal-access-view { width: min(100%, 940px); margin: clamp(15px, 5vh, 56px) auto; display: grid; grid-template-columns: 1fr 1fr; min-height: 480px; isolation: isolate; overflow: hidden; border: 1px solid #e8d5dc; border-radius: 30px; background: #fffaf3; box-shadow: 0 12px 42px #5c344715; }
-.access-art { position: relative; display: grid; place-items: center; overflow: hidden; background: linear-gradient(146deg, #f7dace 8%, #ebc7e9 64%, #d8b3e9); }
-.access-art span { position: absolute; width: 82%; aspect-ratio: 1; border-radius: 50%; background: #fff7ee55; box-shadow: 0 0 0 21px #fff7ee32, 0 0 0 45px #fff7ee25; }
-.access-art img { position: relative; width: min(75%, 328px); height: auto; border-radius: 22%; box-shadow: 0 18px 35px #51286022; transform: rotate(-5deg); }
-.access-content { align-self: center; padding: clamp(22px, 5vw, 55px); }
-.access-content h1 { font: 700 clamp(37px, 5vw, 57px)/1 var(--serif); letter-spacing: -.055em; }
-.access-content > p:not(.section-label) { margin: 12px 0 23px; font-size: 14px; color: var(--muted); line-height: 1.55; }
+.portal-signout { flex: none; }
+.portal-locked .portal-top { position: relative; }
+.portal-locked .nav-island { background: transparent; border-color: transparent; box-shadow: none; padding-left: 0; }
+.portal-locked main { padding-top: 4px; }
+.portal-access-view { position: relative; display: grid; align-items: center; justify-items: end; min-height: min(664px, calc(100svh - 125px)); isolation: isolate; overflow: hidden; border: 1px solid #e6cdd7; border-radius: 30px; background: linear-gradient(118deg, #fff0e3 1%, #f8dddf 47%, #eec9e8 100%); box-shadow: 0 12px 36px #69435319; }
+.access-content { z-index: 1; width: min(36%, 398px); margin: 34px clamp(26px, 6vw, 82px) 34px 0; padding: clamp(21px, 3vw, 34px); border: 1px solid #e5cdd1; border-radius: 24px; background: #fffaf2f5; box-shadow: 0 14px 35px #693b4f26; }
+.access-content h1 { max-width: 300px; margin-top: 12px; font: 700 clamp(40px, 4.25vw, 62px)/.9 var(--serif); letter-spacing: -.06em; }
+.access-content > p:not(.hero-caption) { margin: 12px 0 20px; font-size: 14px; color: var(--muted); line-height: 1.48; }
+.access-content .access-note { font-size: 12px !important; margin: 14px 0 0 !important; overflow-wrap: anywhere; }
 .access-form { display: grid; gap: 12px; }
 .access-form input { min-height: 48px; }
 .access-form .btn { width: 100%; margin-top: 3px; white-space: normal; text-align: center; }
@@ -163,6 +164,15 @@ tbody tr:hover { background: #fff3ea; }
 .spark-left { top: 42%; right: 45%; font-size: 17px; }
 .spark-right { top: 29%; right: 6%; }
 
+.access-art .landscape-sun { top: 6%; left: 32%; right: auto; width: clamp(120px,16%,189px); }
+.access-art .hill-far { inset: 46% -29% -60% -25%; transform: rotate(-12deg); }
+.access-art .hill-near { inset: 61% -31% -67% -18%; transform: rotate(-14deg); }
+.access-art .hill-peach { inset: 76% -24% -62% -27%; transform: rotate(-11deg); }
+.access-art img { right: auto; left: 5.5%; bottom: -1%; width: min(58%, 750px); transform: scaleY(.78) rotate(-6deg); }
+.access-art .spark-top { top: 24%; right: 53%; }
+.access-art .spark-left { top: 39%; right: 86%; }
+.access-art .spark-right { top: 12%; right: 34%; }
+
 .home-stats { margin-top: 21px; }
 .home-section-head, .home-chart-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .home-section-head h2 { font-size: 20px; letter-spacing: -.044em; }
@@ -248,12 +258,11 @@ tbody tr:hover { background: #fff3ea; }
   .nav-island .brand strong { font-size: 19px; }
   .nav-island .top-shortcut { padding-inline: 9px; font-size: 11px; }
   .nav-island:has(.portal-signout:not([hidden])) .top-shortcut { display: none; }
-  .nav-island:has(.portal-access:not([hidden])) .top-shortcut { display: none; }
   .portal-signout { padding-inline: 9px; font-size: 11px; }
-  .portal-access-view { grid-template-columns: 1fr; min-height: 0; margin-top: 12px; border-radius: 23px; }
-  .access-art { min-height: 151px; }
-  .access-art img { width: 112px; }
-  .access-art span { width: 163px; }
+  .portal-access-view { justify-items: center; min-height: 0; padding: 164px 13px 19px; border-radius: 23px; }
+  .access-content { width: min(100%, 390px); margin: 0; padding: 21px 18px; }
+  .access-content h1 { max-width: none; font-size: 43px; }
+  .access-art { height: 250px; bottom: auto; }
   .nav-island .nav-menu { padding-inline: 8px; }
   .nav-menu span { display: none; }
   .portal-hero { min-height: 345px; align-items: start; }
@@ -266,6 +275,8 @@ tbody tr:hover { background: #fff3ea; }
   .hill-far { inset: 70% -30% -70% 10%; }
   .hill-near { inset: 75% -30% -70% 0; }
   .hill-peach { inset: 88% -30% -70% 20%; }
+  .access-art img { width: min(78%, 390px); left: 50%; right: auto; bottom: -24%; transform: translateX(-50%) scaleY(.74) rotate(-6deg); }
+  .access-art .landscape-sun { width: 99px; left: auto; right: 9%; top: -9%; }
   .hero-cta { margin-top: 12px; }
   .hero-cta .btn { min-height: 44px; padding-inline: 10px; }
   .home-charts { grid-template-columns: 1fr; }

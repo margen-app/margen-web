@@ -29,6 +29,13 @@ GRANT SELECT ON public.margen_schema_migrations, public.margen_accounts,
 
 El rol debe existir antes de esos permisos. La asignación de credenciales corresponde al propietario del PostgreSQL. Evita reutilizar el rol propietario o agregar membresías con escritura. El portal exige un rol de lectura al arrancar y pide sesiones PostgreSQL de solo lectura. La migración `002_account_status` es del backend de la app. El portal verifica que exista y **no ejecuta migraciones** al arrancar en producción. Los scripts SQL académicos permanecen reservados para la base de demostración.
 
+## Publicar en Cloudflare Pages
+
+1. En Railway, establece `MARGEN_PUBLIC_ORIGIN=https://margen-portal.pages.dev` y comprueba que `/api/v1/salud` responde `200` en el dominio HTTPS del servicio nuevo `margen-web`.
+2. En el proyecto existente `margen-portal` de Cloudflare Pages, configura `MARGEN_RAILWAY_ORIGIN` en **Producción** con el dominio HTTPS de `margen-web`. Cloudflare solo necesita el dominio público del servicio. Las credenciales de PostgreSQL, Supabase y moderación permanecen en Railway.
+3. Desde la raíz del repositorio web, ejecuta `node cloudflare/build.mjs`. Publica esa carpeta con `npx wrangler pages deploy .cloudflare-dist --project-name=margen-portal --branch=main` usando la cuenta dueña del proyecto. Si la rama de producción configurada en Pages tiene otro nombre, usa ese nombre. El archivo `_worker.js` reenvía las rutas `/api/v1/` a Railway bajo el mismo origen, sin caché, y mantiene la cookie segura en el dominio del portal. [Subida directa](https://developers.cloudflare.com/pages/get-started/direct-upload/) · [Pages Functions en modo avanzado](https://developers.cloudflare.com/pages/functions/advanced-mode/)
+4. Desde el dominio público de Pages, ejecuta las comprobaciones de la sección siguiente. Las URLs de vista previa pueden servir los archivos públicos, con la API reservada al dominio de producción.
+
 ## Verificación operativa
 
 1. Comprueba que `/api/v1/salud` devuelve `200` y `/api/v1/resumen` devuelve `401` antes del login.

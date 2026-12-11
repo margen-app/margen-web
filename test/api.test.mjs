@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -10,7 +10,9 @@ import { once } from 'node:events';
 const folder=await mkdtemp(join(tmpdir(),'margen-api-'));
 let child;
 let base;
+let browserCookie;
 async function launch(auth=false) {
+  browserCookie=undefined;
   const env={...process.env, HOST:'127.0.0.1', PORT:'0', DATABASE_URL:'',
     MARGEN_DB:join(folder,'portal.sqlite'), MARGEN_SEED:'1',
     MARGEN_ADMIN_TOKEN:auth?'clave-test-admin':'',MARGEN_MOBILE_TOKEN:auth?'clave-test-android':''};
@@ -23,7 +25,7 @@ async function close(){
 }
 async function call(path,method='GET',body,key){
   const response=await fetch(base+'/api/v1/'+path,{method,
-    headers:{...(body?{'Content-Type':'application/json'}:{}),...(key?{Authorization:'Bearer '+key}:{})},
+    headers:{Origin:base,...(body?{'Content-Type':'application/json'}:{}),...(key?{Authorization:'Bearer '+key}:browserCookie?{Cookie:browserCookie}:{})},
     body:body?JSON.stringify(body):undefined});
   return [response.status,await response.json()];
 }
@@ -36,6 +38,29 @@ await test('REST CRUD, dependencias y persistencia Android', async t=>{
   try{
     await launch();
     let mobile;
+    await t.test('La demo bloquea las rutas hasta iniciar sesión y revoca la cookie al salir',async()=>{
+      const key=(await readFile(join(folder,'clave-local.txt'),'utf8')).trim();
+      assert.equal((await expect(200,'sesion')).usuario,null);
+      for(const path of ['resumen','usuarios','estadisticas','documentos','sincronizacion/progresos']){
+        await expect(401,path);
+      }
+      await expect(401,'sesion','POST',{correo:'demo@margen.local',clave:'incorrecta'});
+      const request=origin=>fetch(base+'/api/v1/sesion',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},
+        body:JSON.stringify({correo:'demo@margen.local',clave:key})});
+      assert.equal((await request('https://otro.example')).status,403);
+      const login=await request(base);
+      assert.equal(login.status,200);
+      assert.doesNotMatch(await login.text(),new RegExp(key));
+      assert.match(login.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
+      browserCookie=login.headers.get('set-cookie').split(';')[0];
+      await expect(200,'usuarios');
+      const csrf=await fetch(base+'/api/v1/formatos',{method:'POST',headers:{Origin:'https://otro.example',Cookie:browserCookie}});
+      assert.equal(csrf.status,403);
+      await expect(200,'sesion','DELETE');
+      await expect(401,'resumen');
+      const second=await request(base);
+      browserCookie=second.headers.get('set-cookie').split(';')[0];
+    });
     await t.test('Alta, búsqueda, consulta, edición y baja en las cinco tablas',async()=>{
       const format=await expect(201,'formatos','POST',{codigo:'md',nombre:'Prueba Markdown'});
       const doc=await expect(201,'documentos','POST',{titulo:'Observaciones de prueba',formato_id:format.id,estado:'procesando'});

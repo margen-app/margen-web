@@ -1,4 +1,4 @@
-import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { dashboardAnalytics, demoPreferences, demoUser, demoUsers, moderateDemo } from './analitica.mjs';
 
 const resources = {
@@ -71,13 +71,6 @@ export async function bodyOf(req) {
   } catch {
     fail(400,'Envía un objeto JSON válido.');
   }
-}
-
-function accepts(header, secret) {
-  if(!secret || !header?.startsWith('Bearer ')) return false;
-  const actual=Buffer.from(header.slice(7));
-  const expected=Buffer.from(secret);
-  return actual.length===expected.length && timingSafeEqual(actual,expected);
 }
 
 const first=(rows)=>rows[0];
@@ -175,12 +168,22 @@ const dependencies = {
   progresos:[['repasos','progreso_id']]
 };
 
-export function createAPI(db,env) {
+export function createAPI(db,access) {
   return async (req,res,url)=>{
     let collection = '';
     try {
       if(url.pathname==='/api/v1/sesion' && req.method==='GET'){
-        return send(res,200,{modo:'demostracion',usuario:null});
+        return send(res,200,{modo:'demostracion',usuario:access.session(req)});
+      }
+      if(url.pathname==='/api/v1/sesion'){
+        if(!access.sameOrigin(req)) fail(403,'Abre el portal desde su URL oficial.');
+        if(req.method==='POST'){
+          const session=access.login(await bodyOf(req));
+          if(session.status!==200) fail(session.status,session.message);
+          return send(res,200,{modo:'demostracion',usuario:session.user},{'Set-Cookie':session.cookie});
+        }
+        if(req.method==='DELETE') return send(res,200,{modo:'demostracion',usuario:null},{'Set-Cookie':access.logout(req)});
+        fail(405,'Método no disponible.');
       }
       if(url.pathname==='/api/v1/salud' && req.method==='GET'){
         await db.query('SELECT 1');
@@ -189,10 +192,9 @@ export function createAPI(db,env) {
       const auth=req.headers.authorization;
       const syncPath=url.pathname==='/api/v1/sincronizacion/progresos';
       const mobileRead=req.method==='GET' && /^\/api\/v1\/(formatos|documentos|fragmentos)(\/[^/]+)?$/.test(url.pathname);
-      if(env.MARGEN_ADMIN_TOKEN && !accepts(auth,env.MARGEN_ADMIN_TOKEN) &&
-        !((syncPath || mobileRead) && accepts(auth,env.MARGEN_MOBILE_TOKEN))) {
-        fail(401,'Ingresa una clave válida para acceder al servicio.');
-      }
+      const machine=access.adminBearer(auth)||((syncPath||mobileRead)&&access.mobileBearer(auth));
+      if(!machine&&!access.session(req)) fail(401,'Inicia sesión para acceder al portal.');
+      if(!machine&&req.method!=='GET'&&!access.sameOrigin(req)) fail(403,'Abre el portal desde su URL oficial.');
       if(syncPath) {
         if(req.method!=='POST') fail(405,'Usa POST para sincronizar el progreso.');
         return await sync(req,res,db);
