@@ -57,11 +57,17 @@ body { background: radial-gradient(ellipse 67% 340px at 100% 0%, #f4e0ef, transp
 .nav-island .top-shortcut { min-height: 44px; margin: 0; padding: 0 13px; background: var(--ink); color: #fff9f2; border: 0; }
 .nav-island .top-shortcut:hover { background: #543451; }
 .nav-island .top-shortcut[aria-current] { box-shadow: 0 0 0 2px #d8b4e4; }
-.portal-signout { flex: none; }
-.portal-login { width: min(100%, 460px); margin: 36px auto; padding: clamp(20px, 4vw, 32px); }
-.portal-login img { border-radius: 17px; margin-bottom: 12px; }
-.portal-login .field + .field { margin-top: 12px; }
-.portal-login form button { margin-top: 12px; width: 100%; }
+.portal-signout, .portal-access { flex: none; }
+.portal-access-view { width: min(100%, 940px); margin: clamp(15px, 5vh, 56px) auto; display: grid; grid-template-columns: 1fr 1fr; min-height: 480px; isolation: isolate; overflow: hidden; border: 1px solid #e8d5dc; border-radius: 30px; background: #fffaf3; box-shadow: 0 12px 42px #5c344715; }
+.access-art { position: relative; display: grid; place-items: center; overflow: hidden; background: linear-gradient(146deg, #f7dace 8%, #ebc7e9 64%, #d8b3e9); }
+.access-art span { position: absolute; width: 82%; aspect-ratio: 1; border-radius: 50%; background: #fff7ee55; box-shadow: 0 0 0 21px #fff7ee32, 0 0 0 45px #fff7ee25; }
+.access-art img { position: relative; width: min(75%, 328px); height: auto; border-radius: 22%; box-shadow: 0 18px 35px #51286022; transform: rotate(-5deg); }
+.access-content { align-self: center; padding: clamp(22px, 5vw, 55px); }
+.access-content h1 { font: 700 clamp(37px, 5vw, 57px)/1 var(--serif); letter-spacing: -.055em; }
+.access-content > p:not(.section-label) { margin: 12px 0 23px; font-size: 14px; color: var(--muted); line-height: 1.55; }
+.access-form { display: grid; gap: 12px; }
+.access-form input { min-height: 48px; }
+.access-form .btn { width: 100%; margin-top: 3px; white-space: normal; text-align: center; }
 .nav-popover {
   position: absolute;
   inset: calc(100% + 9px) 0 auto auto;
@@ -242,7 +248,12 @@ tbody tr:hover { background: #fff3ea; }
   .nav-island .brand strong { font-size: 19px; }
   .nav-island .top-shortcut { padding-inline: 9px; font-size: 11px; }
   .nav-island:has(.portal-signout:not([hidden])) .top-shortcut { display: none; }
+  .nav-island:has(.portal-access:not([hidden])) .top-shortcut { display: none; }
   .portal-signout { padding-inline: 9px; font-size: 11px; }
+  .portal-access-view { grid-template-columns: 1fr; min-height: 0; margin-top: 12px; border-radius: 23px; }
+  .access-art { min-height: 151px; }
+  .access-art img { width: 112px; }
+  .access-art span { width: 163px; }
   .nav-island .nav-menu { padding-inline: 8px; }
   .nav-menu span { display: none; }
   .portal-hero { min-height: 345px; align-items: start; }

@@ -130,6 +130,11 @@ await test('REST CRUD, dependencias y persistencia Android', async t=>{
       assert.equal(month.importadores.reduce((sum,row)=>sum+row.total,0),month.importaciones);
       assert.equal(month.formatos.reduce((sum,row)=>sum+row.completas,0),month.importaciones);
       assert.equal(month.solicitudes.find(row=>row.accion==='speech').tokens,null);
+      assert.ok(month.sesionesLectura>0);
+      assert.ok(month.solicitudes.every(row=>row.total===0||row.p95>=0));
+      assert.equal(month.actividad.reduce((total,row)=>total+row.lectura,0),month.lectura);
+      assert.equal(month.actividad.reduce((total,row)=>total+row.escucha,0),month.escucha);
+      assert.equal(month.actividad.reduce((total,row)=>total+row.solicitudes,0),month.solicitudes.reduce((total,row)=>total+row.total,0));
       assert.equal((await expect(200,'preferencias','GET',undefined,admin)).demo,true);
     });
   } finally {

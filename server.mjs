@@ -25,7 +25,7 @@ if(production){
   catch { await db.close(); throw new Error('Comprueba la conexión y los permisos de solo lectura de PostgreSQL antes de iniciar el portal.'); }
 }
 const api=production ? createProductionAPI(db,config,{send,fail,bodyOf}) : createAPI(db,process.env);
-const files=new Set(['/index.html','/styles.css','/app.js','/data.js','/cuentas.js','/cuentas.css','/inicio.js','/portal.css','/margen-logo.png','/icon.svg','/book.svg','/font.woff2','/font-license.txt']);
+const files=new Set(['/index.html','/styles.css','/app.js','/data.js','/cuentas.js','/cuentas.css','/inicio.js','/estadisticas.js','/portal.css','/margen-logo.png','/icon.svg','/book.svg','/font.woff2','/font-license.txt']);
 const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain'};
 const server=createServer(async (req,res)=>{
   const url=new URL(req.url,'http://localhost');

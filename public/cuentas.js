@@ -1,5 +1,4 @@
 const statuses = { activo: 'Activa', suspendido: 'Suspendida', bloqueado: 'Bloqueada' };
-const actions = { pista: 'Pista', claro: 'Claro', explica: 'Explícalo tú', repaso: 'Repaso', speech: 'Audio en la nube' };
 const number = new Intl.NumberFormat('es-PE');
 const day = new Intl.DateTimeFormat('es-PE', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const shortDate = value => value ? day.format(new Date(value + 'T00:00:00Z')) : '—';
@@ -21,14 +20,6 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
       const value = measure(row);
       return `<li><span>${links ? `<a class="tr-link" href="${accountLink(row.id)}">${e(title)}</a>` : e(title)}</span><meter min="0" max="${max}" value="${value}" aria-hidden="true"></meter><strong>${number.format(value)}${suffix}</strong></li>`;
     }).join('')}</ul>`;
-  }
-
-  function sparkline(rows) {
-    const max = Math.max(1, ...rows.map(item => item.usuarios));
-    const coordinates = rows.map((item, index) => `${(8 + index * 584 / Math.max(1, rows.length - 1)).toFixed(1)},${(114 - item.usuarios * 98 / max).toFixed(1)}`).join(' ');
-    return `<svg class="activity-chart" viewBox="0 0 600 125" aria-hidden="true" role="presentation"><path d="M8 16h584M8 65h584M8 114h584" class="chart-gridlines"/><polygon points="8,114 ${coordinates} 592,114" class="chart-area"/><polyline points="${coordinates}" class="chart-line"/></svg>` +
-      `<div class="chart-endpoints"><span>${e(shortDate(rows[0].fecha))}</span><span>${e(shortDate(rows.at(-1).fecha))}</span></div>` +
-      `<details class="chart-data"><summary>Ver actividad diaria</summary><ul>${rows.map(row => `<li><time datetime="${row.fecha}">${e(shortDate(row.fecha))}</time> <strong>${row.usuarios}</strong></li>`).join('')}</ul></details>`;
   }
 
   async function users(signal) {
@@ -136,35 +127,6 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
     };
   }
 
-  async function statistics(signal) {
-    main.innerHTML = head('Estadísticas', 'Consulta la actividad de lectura, escucha, importaciones y uso de servicios.') +
-      (isProduction() ? '<p class="demo-note">Los eventos de lectura provienen de cuentas con consentimiento. El uso de servicios también incluye solicitudes sin cuenta asociada.</p>' : demoNote('Datos ficticios con las mismas categorías que registra el backend de Margen.')) +
-      '<div class="metric-options"><label for="metric-period">Período</label><select id="metric-period"><option value="7">Últimos 7 días</option><option selected value="30">Últimos 30 días</option><option value="90">Últimos 90 días</option></select></div><div data-stats></div>';
-    const select = main.querySelector('select'), target = main.querySelector('[data-stats]');
-    let request = 0;
-    async function refresh() {
-      const serial = ++request;
-      target.innerHTML = '<p class="loading" role="status">Calculando estadísticas…</p>';
-      try {
-        const { datos: stats } = await api('estadisticas?dias=' + select.value, { signal });
-        if (signal.aborted || serial !== request) return;
-        const formats = table('Importaciones por formato', ['Formato', 'Completadas', 'Fallidas', 'Canceladas', 'Lectura'], stats.formatos.map(f => [e(f.formato), f.completas, f.fallidas, f.canceladas, minutes(f.lectura)]));
-        const providers = table('Uso de servicios', ['Función', 'Solicitudes', 'Con éxito', 'Latencia media', 'Tokens informados', 'Sin medición'], stats.solicitudes.map(r => [actions[r.accion], r.total, r.correctas, r.latenciaMedia === null ? '—' : number.format(r.latenciaMedia) + ' ms', r.tokens === null ? '—' : number.format(r.tokens), r.sinMedicion]));
-        target.innerHTML = totals([['Usuarios activos', stats.usuariosActivos, 'warm'], ['Importaciones manuales', stats.importaciones, 'lilac'], ['Tiempo de lectura', minutes(stats.lectura), 'rose'], ['Tiempo de escucha', minutes(stats.escucha), 'neutral']]) +
-          `<div class="account-charts">${panel('Aperturas por día', sparkline(stats.actividad), 'Cuentas distintas con una apertura registrada cada día.')}${panel('Importaciones por usuario', bars(stats.importadores, row => row.nombre, row => row.total, '', true), 'Operaciones manuales completadas. Los ejemplos de Margen se cuentan por separado.')}` +
-          `${panel('Importación y lectura', formats + `<p class="chart-caption">${stats.ejemplos} importaciones de textos de ejemplo completadas.</p>`)}${panel('Minutos de escucha por voz', bars(stats.voces, row => row.motor === 'native' ? 'Voz del iPhone' : 'Deepgram', row => Math.round(row.segundos / 60), ' min'), 'Los tiempos de lectura y escucha se muestran por separado.')}` +
-          `${panel('Actividad de Repaso', bars([{ titulo: 'Iniciados', n: stats.repasos.iniciados }, { titulo: 'Completados', n: stats.repasos.completados }], row => row.titulo, row => row.n) + `<p class="chart-caption">Duración media al completar ${stats.repasos.duracionMedia ?? '—'} s.</p>`, 'Son conteos del período. Un repaso puede empezar en un período y terminar en otro.')}${stats.demo ? panel('Géneros literarios', '<p class="chart-caption">Explora cómo se vería un informe de preferencias declaradas por género literario, con respuestas de muestra.</p>' + buttons.link('Ver preferencias','#preferencias','link back','arrow')) : ''}</div>` +
-          panel('Ayuda, Repaso y audio en la nube', providers + `<p class="chart-caption">${stats.sinCuenta} solicitudes sin cuenta asociada. Un intento puede volver a contarse si llega al proveedor por un reintento.</p>`);
-      } catch (error) {
-        if (signal.aborted || serial !== request) return;
-        if (error.status === 401) throw error;
-        target.innerHTML = `<p class="failure" role="alert">${e(error.message)}</p>`;
-      }
-    }
-    select.addEventListener('change', () => refresh().catch(error => { target.textContent = error.message; }));
-    await refresh();
-  }
-
   async function preferences(signal) {
     const { datos } = await api('preferencias', { signal });
     if (signal.aborted) return;
@@ -188,5 +150,5 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
     renderGroup();
   }
 
-  return { users, profile, statistics, preferences };
+  return { users, profile, preferences };
 }

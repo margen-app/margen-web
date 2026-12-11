@@ -1,11 +1,13 @@
 import { estados, origenes, models, icon, navGroups } from './data.js';
 import { createAccountPages } from './cuentas.js';
 import { createHomePage } from './inicio.js';
+import { createStatisticsPage } from './estadisticas.js';
 
 const main=document.querySelector('main');
 const nav=document.querySelector('#navigation');
 const quickNav=document.querySelector('#nav-quick');
 const apiShortcut=document.querySelector('.top-shortcut');
+const accessPreview=document.querySelector('.portal-access');
 const signout=document.querySelector('#signout');
 const dialog=document.querySelector('#dialog');
 const toastBox=document.querySelector('#toast');
@@ -92,6 +94,7 @@ function openDialog(title,body){
 
 const accountPages=createAccountPages({main,api,e,icon,buttons,head,date,empty,dialog,openDialog,notify,isProduction:()=>production});
 const homePage=createHomePage({main,api,e,icon,buttons,date,empty,models,estados,origenes,linkTo,label,context});
+const statisticsPage=createStatisticsPage({main,api,e,icon,isProduction:()=>production});
 
 function frame(key){
   const visible=([id])=>!production||['inicio','usuarios','estadisticas','servicios'].includes(id);
@@ -105,6 +108,7 @@ function frame(key){
   else apiShortcut.removeAttribute('aria-current');
   document.title=(navigation.find(([id])=>id===key)?.[1]||'Inicio')+' · Margen Administración';
   quickNav.hidden=menu.hidden=apiShortcut.hidden=production&&!operator;
+  accessPreview.hidden=production||key==='acceso';
   signout.hidden=!production||!operator;
   toggleMenu(false);
 }
@@ -352,10 +356,7 @@ function credentials(){
     operator=null;
     dialog.close();
     frame('inicio');
-    main.innerHTML='<section class="panel portal-login"><img src="./margen-logo.png" alt="" width="70" height="70"><div class="pagehead"><div><h1>Administración de Margen</h1><p>Ingresa con tu cuenta de equipo autorizada.</p></div></div>'+
-      '<form><div class="field"><label for="correo">Correo electrónico</label><input type="email" id="correo" name="correo" autocomplete="username" required maxlength="254"></div>'+
-      '<div class="field"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" required maxlength="1024" autocomplete="current-password"></div>'+
-      '<p class="form-error" role="alert"></p><button class="btn primary">Iniciar sesión</button></form></section>';
+    showLogin(false);
     const form=main.querySelector('form');
     form.onsubmit=async event=>{
       event.preventDefault();
@@ -365,7 +366,8 @@ function credentials(){
       try{
         const result=await api('sesion',{method:'POST',body:{correo:form.elements.correo.value,clave:form.elements.clave.value}});
         operator=result.usuario;
-        route();
+        if(location.hash==='#acceso')location.hash='#inicio';
+        else route();
       }catch(error){feedback.textContent=error.message;}
       finally{form.elements.clave.value='';button.disabled=false;}
     };
@@ -381,6 +383,17 @@ function credentials(){
   };
 }
 
+function showLogin(preview){
+  document.title='Acceso · Margen Administración';
+  const fields='<div class="field"><label for="correo">Correo electrónico</label><input type="email" id="correo" name="correo" autocomplete="username" required maxlength="254" placeholder="tu@correo.com"'+(preview?' disabled':'')+'></div>'+
+    '<div class="field"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" required maxlength="1024" autocomplete="current-password"'+(preview?' disabled':'')+'></div>';
+  main.innerHTML='<section class="portal-access-view" aria-labelledby="access-title"><div class="access-art" aria-hidden="true"><span></span><img src="./margen-logo.png" alt="" width="360" height="360"></div>'+
+    '<div class="access-content"><p class="section-label">'+(preview?'Vista previa del acceso':'Margen · Administración')+'</p><h1 id="access-title">Iniciar sesión</h1><p>'+ (preview?'Así se ve el acceso con Supabase en producción. El panel de demostración abre sin credenciales.':'Usa la cuenta de Supabase que el equipo autorizó para administrar Margen.')+'</p>'+
+    (preview?'<div class="access-form">'+fields+buttons.link('Volver al panel de demostración','#inicio','primary','arrow')+'</div>':'<form class="access-form">'+fields+'<p class="form-error" role="alert"></p><button class="btn primary">Entrar al panel</button></form>')+'</div></section>';
+  main.focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+
 async function route(){
   requestContext?.abort();
   requestContext=new AbortController();
@@ -388,6 +401,7 @@ async function route(){
   const version=++revision;
   const [key='inicio',raw='',mode='']=location.hash.slice(1).split('/');
   if(production&&!operator)return credentials();
+  if(!production&&key==='acceso'){frame('acceso');showLogin(true);return;}
   const allowed=!production||['inicio','usuarios','estadisticas','servicios'].includes(key);
   const active=allowed&&navigation.some(([id])=>id===key)?key:'inicio';
   frame(active);
@@ -400,7 +414,7 @@ async function route(){
     }else if(active==='usuarios'){
       if(raw)await accountPages.profile(decodeURIComponent(raw),signal);
       else await accountPages.users(signal);
-    }else if(active==='estadisticas')await accountPages.statistics(signal);
+    }else if(active==='estadisticas')await statisticsPage(signal);
     else if(active==='preferencias')await accountPages.preferences(signal);
     else if(active==='servicios')docs();
     else if(active==='sincronizacion')await listing(active,'progresos',signal);

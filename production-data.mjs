@@ -99,7 +99,7 @@ export function productionData(query, now = () => new Date()) {
       AND e.occurred_at < ($3::date::timestamp AT TIME ZONE 'America/Lima') AND ($4::uuid IS NULL OR e.user_id=$4)`;
     const daySQL = `(e.occurred_at AT TIME ZONE 'America/Lima')::date`;
     const field = key => `e.fields->>'${key}'`;
-    const [eventRows, activeRows, usageRows, rankings] = await Promise.all([
+    const [eventRows, activeRows, usageRows, rankings, sessions, latency] = await Promise.all([
       query(`SELECT to_char(${daySQL},'YYYY-MM-DD') AS day, e.event_type AS type,
         upper(${field('format')}) AS format, ${field('origin')} AS origin, ${field('result')} AS result,
         ${field('voiceEngine')} AS voice, count(*) AS total, count(DISTINCT e.user_id) AS users,
@@ -121,7 +121,13 @@ export function productionData(query, now = () => new Date()) {
         JOIN public.analytics_consent c USING (user_id) JOIN public.margen_accounts a USING (user_id)
         WHERE ${granted} AND e.event_type='import_finished' AND ${field('origin')}='manual' AND ${field('result')}='completed'
         AND e.occurred_at >= ($2::date::timestamp AT TIME ZONE 'America/Lima') AND e.occurred_at < ($3::date::timestamp AT TIME ZONE 'America/Lima')
-        GROUP BY e.user_id,a.username ORDER BY total DESC,e.user_id LIMIT 10`, [policy, from, end])
+        GROUP BY e.user_id,a.username ORDER BY total DESC,e.user_id LIMIT 10`, [policy, from, end]),
+      query(`SELECT (${daySQL} >= $5::date) AS actual,e.event_type AS type,
+        count(DISTINCT (e.user_id,e.fields->>'sessionId')) AS total ${events}
+        AND e.event_type IN ('reading_interval','listening_interval') AND e.fields ? 'sessionId' GROUP BY 1,2`, [...params, from]),
+      query(`SELECT action, percentile_cont(.95) WITHIN GROUP (ORDER BY latency_ms) AS p95
+        FROM public.provider_usage WHERE created_at >= ($1::date::timestamp AT TIME ZONE 'America/Lima')
+        AND created_at < ($2::date::timestamp AT TIME ZONE 'America/Lima') AND ($3::uuid IS NULL OR user_id=$3) GROUP BY action`, [from, end, accountId])
     ]);
     const sum = (rows, key) => rows.reduce((acc, row) => acc + number(row[key]), 0);
     const current = eventRows.filter(row => periodOf(row.day));
@@ -130,23 +136,33 @@ export function productionData(query, now = () => new Date()) {
     const imports = rows => filter(rows, 'import_finished').filter(row => row.origin === 'manual');
     const completedImports = rows => sum(imports(rows).filter(row => row.result === 'completed'), 'total');
     const audience = currentPeriod => number(activeRows.find(row => row.actual === currentPeriod)?.total);
+    const sessionCount = (type, currentPeriod) => number(sessions.find(row => row.actual === currentPeriod && row.type === type)?.total);
+    const prior = eventRows.filter(row => !periodOf(row.day));
+    const priorUsage = usageRows.filter(row => !periodOf(row.day));
     const reviews = filter(current, 'review_completed');
     const completed = sum(reviews, 'total');
     return { demo: false, desde: from, hasta: today, usuariosActivos: audience(true), eventos: sum(current, 'total'),
       tokensInformados: sum(usage, 'tokens'), importaciones: completedImports(current),
-      anterior: { usuariosActivos: audience(false), eventos: sum(eventRows.filter(row => !periodOf(row.day)), 'total'),
-        tokensInformados: sum(usageRows.filter(row => !periodOf(row.day)), 'tokens'), importaciones: completedImports(eventRows.filter(row => !periodOf(row.day))) },
+      sesionesLectura: sessionCount('reading_interval', true), sesionesEscucha: sessionCount('listening_interval', true),
+      anterior: { usuariosActivos: audience(false), eventos: sum(prior, 'total'), tokensInformados: sum(priorUsage, 'tokens'),
+        importaciones: completedImports(prior), lectura: sum(filter(prior, 'reading_interval'), 'seconds'), escucha: sum(filter(prior, 'listening_interval'), 'seconds'),
+        sesionesLectura: sessionCount('reading_interval', false), sesionesEscucha: sessionCount('listening_interval', false),
+        repasos: sum(filter(prior, 'review_completed'), 'total'), solicitudes: sum(priorUsage, 'total') },
       actividad: Array.from({ length: period }, (_, i) => {
         const fecha = dateOnly(from, i);
         const ofDay = current.filter(row => row.day === fecha);
-        return { fecha, usuarios: sum(filter(ofDay, 'app_active'), 'users'), eventos: sum(ofDay, 'total'), tokens: sum(usage.filter(row => row.day === fecha), 'tokens') };
+        const traffic = usage.filter(row => row.day === fecha);
+        return { fecha, usuarios: sum(filter(ofDay, 'app_active'), 'users'), eventos: sum(ofDay, 'total'), tokens: sum(traffic, 'tokens'), solicitudes: sum(traffic, 'total'),
+          lectura: sum(filter(ofDay, 'reading_interval'), 'seconds'), escucha: sum(filter(ofDay, 'listening_interval'), 'seconds'),
+          importaciones: completedImports(ofDay), repasos: sum(filter(ofDay, 'review_completed'), 'total') };
       }),
       ejemplos: sum(filter(current, 'import_finished').filter(row => row.origin === 'bundled_example' && row.result === 'completed'), 'total'),
       formatos: formatCodes.map(formato => {
         const importRows = imports(current).filter(row => row.format === formato);
         const result = status => sum(importRows.filter(row => row.result === status), 'total');
         return { formato, completas: result('completed'), fallidas: result('failed'), canceladas: result('cancelled'),
-          lectura: sum(filter(current, 'reading_interval').filter(row => row.format === formato), 'seconds') };
+          lectura: sum(filter(current, 'reading_interval').filter(row => row.format === formato), 'seconds'),
+          escucha: sum(filter(current, 'listening_interval').filter(row => row.format === formato), 'seconds') };
       }), lectura: sum(filter(current, 'reading_interval'), 'seconds'), escucha: sum(filter(current, 'listening_interval'), 'seconds'),
       voces: ['native', 'deepgram'].map(motor => ({ motor, segundos: sum(filter(current, 'listening_interval').filter(row => row.voice === motor), 'seconds') })),
       repasos: { iniciados: sum(filter(current, 'review_started'), 'total'), completados: completed,
@@ -156,6 +172,7 @@ export function productionData(query, now = () => new Date()) {
         const total = sum(rows, 'total');
         const sinMedicion = sum(rows, 'unknown');
         return { accion, total, correctas: sum(rows, 'correctas'), latenciaMedia: total ? Math.round(sum(rows, 'latency') / total) : null,
+          p95: total ? Math.round(number(latency.find(row => row.action === accion)?.p95)) : null,
           tokens: total > sinMedicion ? sum(rows, 'tokens') : null, sinMedicion };
       }), sinCuenta: sum(usage, 'anonymous'), importadores: rankings.map(row => ({ ...row, total: number(row.total) })) };
   }

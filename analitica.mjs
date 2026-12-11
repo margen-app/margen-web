@@ -26,8 +26,8 @@ function sample(today) {
       const day = shift(today, -i);
       const format = formats[(i + index) % formats.length];
       emit(id, 'app_active', day, { localDate: day, timeZone: 'America/Lima' });
-      emit(id, 'reading_interval', day, { format, seconds: 420 + (i * 79 + index * 173) % 1900 });
-      if ((i + index) % 3 === 0) emit(id, 'listening_interval', day, { format, voiceEngine: i % 2 ? 'native' : 'deepgram', seconds: 230 + (i * 59) % 1000 });
+      emit(id, 'reading_interval', day, { format, sessionId: `${id}-r-${i}`, seconds: 420 + (i * 79 + index * 173) % 1900 });
+      if ((i + index) % 3 === 0) emit(id, 'listening_interval', day, { format, sessionId: `${id}-a-${i}`, voiceEngine: i % 2 ? 'native' : 'deepgram', seconds: 230 + (i * 59) % 1000 });
       if ((i + index) % (3 + index % 4) === 0) {
         emit(id, 'import_finished', day, { operationId: `${id}-${i}`, format,
           origin: i % 9 === 0 ? 'bundled_example' : 'manual', result: i % 17 === 0 ? 'failed' : i % 13 === 0 ? 'cancelled' : 'completed' });
@@ -79,21 +79,28 @@ function metrics(events, usage, dayList) {
   const completed = events.filter(e => e.event_type === 'review_completed');
   const sum = (rows, pick) => rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
   const seconds = rows => sum(rows, row => row.fields.seconds);
+  const sessions = rows => new Set(rows.filter(row => row.fields.sessionId).map(row => `${row.user_id}/${row.fields.sessionId}`)).size;
   return {
     usuariosActivos: new Set(active.map(event => event.user_id)).size,
     eventos: events.length,
     tokensInformados: sum(usage, row => row.total_tokens),
-    actividad: dayList.map(fecha => ({ fecha,
-      usuarios: new Set(active.filter(e => e.day === fecha).map(e => e.user_id)).size,
-      eventos: events.filter(e => e.day === fecha).length,
-      tokens: sum(usage.filter(e => e.day === fecha), row => row.total_tokens)
-    })),
+    sesionesLectura: sessions(readings), sesionesEscucha: sessions(listening),
+    actividad: dayList.map(fecha => {
+      const traffic = usage.filter(e => e.day === fecha);
+      const ofDay = rows => rows.filter(e => e.day === fecha);
+      return { fecha, usuarios: new Set(ofDay(active).map(e => e.user_id)).size,
+        eventos: ofDay(events).length, tokens: sum(traffic, row => row.total_tokens), solicitudes: traffic.length,
+        lectura: seconds(ofDay(readings)), escucha: seconds(ofDay(listening)),
+        importaciones: ofDay(imports).filter(e => e.fields.result === 'completed').length,
+        repasos: ofDay(completed).length };
+    }),
     importaciones: imports.filter(e => e.fields.result === 'completed').length,
     ejemplos: events.filter(e => e.event_type === 'import_finished' && e.fields.origin === 'bundled_example' && e.fields.result === 'completed').length,
     formatos: formats.map(formato => {
       const byFormat = result => imports.filter(e => e.fields.format === formato && e.fields.result === result).length;
       return { formato, completas: byFormat('completed'), fallidas: byFormat('failed'), canceladas: byFormat('cancelled'),
-        lectura: seconds(readings.filter(e => e.fields.format === formato)) };
+        lectura: seconds(readings.filter(e => e.fields.format === formato)),
+        escucha: seconds(listening.filter(e => e.fields.format === formato)) };
     }),
     lectura: seconds(readings), escucha: seconds(listening),
     voces: ['native', 'deepgram'].map(motor => ({ motor, segundos: seconds(listening.filter(e => e.fields.voiceEngine === motor)) })),
@@ -102,8 +109,10 @@ function metrics(events, usage, dayList) {
     solicitudes: actions.map(accion => {
       const rows = usage.filter(e => e.action === accion);
       const known = rows.filter(e => e.total_tokens !== null);
+      const delays = rows.map(row => row.latency_ms).sort((a, b) => a - b);
       return { accion, total: rows.length, correctas: rows.filter(e => e.outcome === 'ok').length,
         latenciaMedia: rows.length ? Math.round(sum(rows, e => e.latency_ms) / rows.length) : null,
+        p95: delays.length ? delays[Math.ceil(delays.length * .95) - 1] : null,
         tokens: known.length ? sum(known, e => e.total_tokens) : null, sinMedicion: rows.length - known.length };
     }),
     sinCuenta: usage.filter(e => e.user_id === null).length
@@ -127,9 +136,10 @@ export function dashboardAnalytics(period) {
   const importadores = accounts.filter(e => e.consentimiento).map(({ id, nombre }) => ({
     id, nombre, total: manual.filter(e => e.user_id === id).length
   })).sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'));
-  const { usuariosActivos, importaciones, tokensInformados, eventos } = metrics(events.filter(previous), usage.filter(previous), []);
+  const { usuariosActivos, importaciones, tokensInformados, eventos, lectura, escucha, sesionesLectura, sesionesEscucha, repasos, solicitudes } = metrics(events.filter(previous), usage.filter(previous), []);
   return { demo: true, desde: days[0], hasta: today, importadores,
-    anterior: { usuariosActivos, importaciones, tokensInformados, eventos },
+    anterior: { usuariosActivos, importaciones, tokensInformados, eventos, lectura, escucha, sesionesLectura, sesionesEscucha,
+      repasos: repasos.completados, solicitudes: solicitudes.reduce((total, row) => total + row.total, 0) },
     ...metrics(recent, usage.filter(inside), days) };
 }
 
