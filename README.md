@@ -63,3 +63,7 @@ Authorization: Bearer <clave-del-cliente>
 El esquema relaciona formato → documento → fragmento → progreso → repaso. El fragmento debe pertenecer al documento. Los repasos requieren un progreso leído. El borrado respeta las dependencias y conserva los acuses de Android para evitar duplicados. Audio, ayuda e importación física pertenecen a la app móvil. El portal administra sus colecciones de lectura.
 
 Plus Jakarta Sans incluye su licencia SIL Open Font License en `public/font-license.txt`. Los SVG provienen de los activos aprobados de Margen.
+
+## Panel de producción de Margen
+
+La integración con el backend iOS usa `npm run start:production` y un servicio separado. Lee la [guía de Railway, Supabase y verificación](PRODUCCION.md). Las instrucciones de Neon/Render anteriores corresponden a la demostración académica de Android.

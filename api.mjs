@@ -42,14 +42,14 @@ class ApiError extends Error {
     this.fields=fields;
   }
 }
-const fail=(...args)=>{throw new ApiError(...args);};
+export const fail=(...args)=>{throw new ApiError(...args);};
 
-function send(res,status,body,headers={}) {
+export function send(res,status,body,headers={}) {
   res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers});
   res.end(JSON.stringify(body));
 }
 
-async function bodyOf(req) {
+export async function bodyOf(req) {
   if (!String(req.headers['content-type']||'').toLowerCase().startsWith('application/json')) {
     fail(415,'Envía el cuerpo como application/json.');
   }
@@ -179,6 +179,9 @@ export function createAPI(db,env) {
   return async (req,res,url)=>{
     let collection = '';
     try {
+      if(url.pathname==='/api/v1/sesion' && req.method==='GET'){
+        return send(res,200,{modo:'demostracion',usuario:null});
+      }
       if(url.pathname==='/api/v1/salud' && req.method==='GET'){
         await db.query('SELECT 1');
         return send(res,200,{estado:'disponible',base:db.mode});

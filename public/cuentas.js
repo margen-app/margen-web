@@ -7,7 +7,7 @@ const minutes = seconds => number.format(Math.round(seconds / 60)) + ' min';
 const badge = status => `<span class="badge" data-tone="${status}">${statuses[status]}</span>`;
 const demoNote = text => `<p class="demo-note"><strong>Demostración</strong> ${text}</p>`;
 
-export function createAccountPages({ main, api, e, icon, buttons, head, date, empty, dialog, openDialog, notify }) {
+export function createAccountPages({ main, api, e, icon, buttons, head, date, empty, dialog, openDialog, notify, isProduction }) {
   const accountLink = id => '#usuarios/' + encodeURIComponent(id);
   const table = (title, columns, rows) => `<div class="table-wrap"><table class="account-table${columns.at(-1) === 'Abrir' ? ' with-actions' : ''}" aria-label="${e(title)}"><thead><tr>${columns.map(column => `<th scope="col">${e(column)}</th>`).join('')}</tr></thead><tbody>${rows.map(cells => `<tr>${cells.map((cell, index) => `<td data-label="${e(columns[index])}">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   const panel = (title, body, subtitle = '') => `<section class="panel account-panel"><h2>${e(title)}</h2>${subtitle ? `<p class="chart-caption">${e(subtitle)}</p>` : ''}${body}</section>`;
@@ -32,6 +32,7 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
   }
 
   async function users(signal) {
+    if (isProduction()) return liveUsers(signal);
     const { datos: rows } = await api('usuarios', { signal });
     if (signal.aborted) return;
     main.innerHTML = head('Usuarios', 'Busca una cuenta, revisa su actividad o cambia su estado de acceso.') +
@@ -53,39 +54,74 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
     render();
   }
 
+  async function liveUsers(signal) {
+    main.innerHTML = head('Usuarios', 'Consulta las cuentas registradas en el backend de Margen y administra su acceso.') +
+      `<div data-accounts-totals></div><section class="panel"><div class="toolbar"><label class="search">${icon('search')}<input type="search" aria-label="Buscar por nombre o UUID" placeholder="Buscar por nombre o UUID" maxlength="120"></label><div class="filters"><select aria-label="Filtrar por estado"><option value="">Todos los estados</option>${Object.entries(statuses).map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></div></div><div data-users></div></section>`;
+    const query = main.querySelector('input'), filter = main.querySelector('select'), target = main.querySelector('[data-users]');
+    const totalArea = main.querySelector('[data-accounts-totals]');
+    let page = 1, revision = 0, debounce;
+    async function refresh() {
+      const version = ++revision;
+      const params = new URLSearchParams({q:query.value,estado:filter.value,pagina:page});
+      const result = await api('usuarios?' + params, { signal });
+      if (signal.aborted || version !== revision) return;
+      const counts = result.totales;
+      const pages = Math.max(1, Math.ceil(result.total / result.limite));
+      if (page > pages) { page = pages; return refresh(); }
+      totalArea.innerHTML = totals([['Cuentas registradas', counts.total, 'warm'], ['Activas', counts.activo, 'lilac'], ['Suspendidas', counts.suspendido, 'rose'], ['Bloqueadas', counts.bloqueado, 'neutral']]);
+      target.innerHTML = result.datos.length ? table('Usuarios', ['Cuenta', 'Acceso', 'Estadísticas', 'Último día observado', 'Importaciones · 30 días', 'Abrir'],
+        result.datos.map(row => [`<a class="tr-link" href="${accountLink(row.id)}">${e(row.nombre)}</a><small class="table-sub">${e(row.id)}</small>`,
+          badge(row.estado), row.consentimiento ? 'Con permiso' : 'Sin permiso', e(shortDate(row.ultima)), e(row.importaciones ?? '—'),
+          `<a class="table-action icon-btn" href="${accountLink(row.id)}" aria-label="Abrir ${e(row.nombre)}">${icon('up')}</a>`])) : empty('No encontramos cuentas', 'Prueba con otro nombre, identificador o estado.');
+      if (pages > 1) target.insertAdjacentHTML('beforeend', `<div class="pagination"><button type="button" data-step="-1" class="btn secondary" ${page === 1 ? 'disabled' : ''}>Anterior</button><span>Página ${page} de ${pages}</span><button type="button" data-step="1" class="btn secondary" ${page === pages ? 'disabled' : ''}>Siguiente</button></div>`);
+      target.querySelectorAll('[data-step]').forEach(button=>button.onclick=()=>{page+=Number(button.dataset.step);refresh().catch(report);});
+    }
+    function report(error) { if (!signal.aborted) target.innerHTML = `<p class="failure" role="alert">${e(error.message)}</p>`; }
+    query.oninput=()=>{page=1;revision++;clearTimeout(debounce);debounce=setTimeout(()=>refresh().catch(report),250);};
+    filter.onchange=()=>{page=1;clearTimeout(debounce);refresh().catch(report);};
+    signal.addEventListener('abort',()=>clearTimeout(debounce),{once:true});
+    await refresh();
+  }
+
   async function profile(id, signal) {
-    const { datos: user } = await api('usuarios/' + encodeURIComponent(id), { signal });
+    const { datos: user, protegida } = await api('usuarios/' + encodeURIComponent(id), { signal });
     if (signal.aborted) return;
-    renderProfile(user, signal);
+    renderProfile({ ...user, protegida }, signal);
   }
 
   function renderProfile(user, signal) {
     const available = user.estado === 'activo';
-    const action = available ? buttons.action('Suspender', 'suspendido', 'secondary') + buttons.action('Bloquear', 'bloqueado', 'danger') :
+    const action = user.protegida ? '<p class="note">Esta cuenta pertenece al equipo administrador.</p>' : available ? buttons.action('Suspender', 'suspendido', 'secondary') + buttons.action('Bloquear', 'bloqueado', 'danger') :
       buttons.action('Reactivar', 'activo', 'primary') + (user.estado === 'suspendido' ? buttons.action('Bloquear', 'bloqueado', 'danger') : '');
     const streak = user.rachaDetalle;
     const activity = user.actividad;
-    main.innerHTML = buttons.link('Volver a Usuarios', '#usuarios', 'link back', 'left') + head(user.nombre, user.correo) +
-      demoNote('El estado solo se aplica a esta cuenta ficticia.') +
+    const actionNames = { ban: 'Suspensión o bloqueo', unban: 'Reactivación', delete: 'Eliminación', delete_retry: 'Reintento de eliminación' };
+    const actionOutcomes = { applied: 'Aplicada', unchanged: 'Sin cambio', pending: 'Pendiente', failed: 'Fallida' };
+    const history = user.demo ? table('Historial de moderación', ['Fecha', 'Estado', 'Motivo', 'Hasta'], user.historial.map(row => [e(date(row.fecha)), badge(row.estado), e(row.motivo), e(date(row.hasta))])) :
+      table('Historial de moderación', ['Fecha', 'Operación', 'Motivo', 'Resultado'], user.historial.map(row => [e(date(row.fecha)), e(actionNames[row.accion] || row.accion), e(row.motivo || '—'), e(actionOutcomes[row.resultado] || row.resultado)]));
+    main.innerHTML = buttons.link('Volver a Usuarios', '#usuarios', 'link back', 'left') + head(user.nombre, user.correo || user.id) +
+      (user.demo ? demoNote('El estado solo se aplica a esta cuenta ficticia.') : user.aviso ? `<p class="demo-note" role="status">${e(user.aviso)}</p>` : '') +
       panel('Acceso y consentimiento', `<dl class="account-meta"><div><dt>Estado</dt><dd>${badge(user.estado)}</dd></div><div><dt>Consentimiento de estadísticas</dt><dd>${user.consentimiento ? 'Otorgado' : 'Sin permiso'}</dd></div>${user.hasta ? `<div><dt>Suspensión hasta</dt><dd>${e(date(user.hasta))}</dd></div>` : ''}</dl><div class="account-actions">${action}</div>`) +
       (activity ? totals([['Importaciones manuales', activity.importaciones, 'warm'], ['Lectura', minutes(activity.lectura), 'lilac'], ['Escucha', minutes(activity.escucha), 'rose'], ['Repasos completados', activity.repasos.completados, 'neutral']]) +
         `<div class="account-charts">${panel('Racha observada', `<div class="streak-summary"><span><strong>${streak.actual}</strong> días actuales</span><span><strong>${streak.record}</strong> días de récord</span></div><div class="streak-map" aria-hidden="true">${streak.calendario.map(item => `<span${item.activo ? ' class="opened"' : ''} title="${item.fecha}${item.activo ? ' · Abrió la app' : ''}"></span>`).join('')}</div><p class="chart-caption">${streak.calendario.filter(item => item.activo).length} días activos en 13 semanas. Última apertura observada ${e(shortDate(streak.ultima))}.</p><details class="chart-data"><summary>Ver fechas activas</summary><p>${streak.calendario.filter(item => item.activo).map(item => e(shortDate(item.fecha))).join(', ') || 'Sin aperturas registradas.'}</p></details>`, 'Calculada a partir de aperturas recibidas. Una apertura cuenta como un día.')}` +
         `${panel('Importaciones por formato', bars(activity.formatos, row => row.formato, row => row.completas), 'Operaciones manuales completadas en los últimos 30 días.')}</div>` :
         panel('Actividad de lectura', empty('Sin permiso de estadísticas', 'Esta cuenta no comparte aperturas, importaciones, tiempos ni repasos.'))) +
-      panel('Historial de moderación', user.historial.length ? table('Historial de moderación', ['Fecha', 'Estado', 'Motivo', 'Hasta'], user.historial.map(row => [e(date(row.fecha)), badge(row.estado), e(row.motivo), e(date(row.hasta))])) : empty('Todavía no hay cambios', 'Las suspensiones, bloqueos y reactivaciones se registran aquí.'));
+      panel('Historial de moderación', user.historial.length ? history : empty('Todavía no hay cambios', 'Las suspensiones, bloqueos y reactivaciones se registran aquí.'));
     main.querySelectorAll('.account-actions [data-action]').forEach(button => button.addEventListener('click', () => confirm(user, button.dataset.action, signal)));
   }
 
   function confirm(user, estado, signal) {
     const title = { activo: 'Reactivar cuenta', suspendido: 'Suspender cuenta', bloqueado: 'Bloquear cuenta' }[estado];
-    openDialog(title, `<form class="account-dialog"><p class="note">${e(user.nombre)} · Cuenta de demostración</p>${estado === 'suspendido' ? '<div class="field"><label for="demo-days">Duración</label><select id="demo-days" name="dias"><option value="1">1 día</option><option value="7">7 días</option><option value="30">30 días</option></select></div>' : ''}<div class="field"><label for="demo-reason">Motivo</label><textarea id="demo-reason" name="motivo" required minlength="3" maxlength="240" rows="3"></textarea></div><p class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="btn secondary" data-cancel>Cancelar</button><button class="btn ${estado === 'bloqueado' ? 'danger' : 'primary'}">${title}</button></div></form>`);
+    const isDemo=user.demo;
+    const reasonField=isDemo||estado!=='activo' ? `<div class="field"><label for="demo-reason">Motivo</label><textarea id="demo-reason" name="motivo" required minlength="3" maxlength="${isDemo ? 240 : 200}" rows="3"></textarea></div>` : '';
+    openDialog(title, `<form class="account-dialog"><p class="note">${e(user.nombre)} · ${isDemo ? 'Cuenta de demostración' : 'Cuenta de Margen'}</p>${estado === 'suspendido' ? '<div class="field"><label for="demo-days">Duración</label><select id="demo-days" name="dias"><option value="1">1 día</option><option value="7">7 días</option><option value="30">30 días</option></select></div>' : ''}${reasonField}<p class="form-error" role="alert"></p><div class="dialog-actions"><button type="button" class="btn secondary" data-cancel>Cancelar</button><button class="btn ${estado === 'bloqueado' ? 'danger' : 'primary'}">${title}</button></div></form>`);
     dialog.querySelector('[data-cancel]').onclick = () => dialog.close();
     const form = dialog.querySelector('form'), submit = form.querySelector('button[type="submit"], button:not([type])');
-    form.elements.motivo.focus();
+    (form.elements.motivo || submit).focus();
     form.onsubmit = async event => {
       event.preventDefault();
       submit.disabled = true;
-      const body = { estado, motivo: form.elements.motivo.value.trim(), version: user.version };
+      const body = { estado, motivo: form.elements.motivo?.value.trim(), ...(isDemo ? {version:user.version} : {observado:user.estado}) };
       if (estado === 'suspendido') body.dias = Number(form.elements.dias.value);
       try {
         const { datos } = await api('usuarios/' + encodeURIComponent(user.id) + '/moderacion', { method: 'POST', body, signal });
@@ -93,7 +129,7 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
         dialog.close();
         renderProfile(datos, signal);
         main.querySelector('.account-actions button')?.focus();
-        notify('Estado de la cuenta de demostración actualizado.');
+        notify(isDemo ? 'Estado de la cuenta de demostración actualizado.' : 'Estado actualizado en Margen.');
       } catch (error) {
         if (!signal.aborted) form.querySelector('.form-error').textContent = error.message;
       } finally { submit.disabled = false; }
@@ -102,7 +138,7 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
 
   async function statistics(signal) {
     main.innerHTML = head('Estadísticas', 'Consulta la actividad de lectura, escucha, importaciones y uso de servicios.') +
-      demoNote('Datos ficticios con las mismas categorías que registra el backend de Margen.') +
+      (isProduction() ? '<p class="demo-note">Los eventos de lectura provienen de cuentas con consentimiento. El uso de servicios también incluye solicitudes sin cuenta asociada.</p>' : demoNote('Datos ficticios con las mismas categorías que registra el backend de Margen.')) +
       '<div class="metric-options"><label for="metric-period">Período</label><select id="metric-period"><option value="7">Últimos 7 días</option><option selected value="30">Últimos 30 días</option><option value="90">Últimos 90 días</option></select></div><div data-stats></div>';
     const select = main.querySelector('select'), target = main.querySelector('[data-stats]');
     let request = 0;
@@ -117,7 +153,7 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
         target.innerHTML = totals([['Usuarios activos', stats.usuariosActivos, 'warm'], ['Importaciones manuales', stats.importaciones, 'lilac'], ['Tiempo de lectura', minutes(stats.lectura), 'rose'], ['Tiempo de escucha', minutes(stats.escucha), 'neutral']]) +
           `<div class="account-charts">${panel('Aperturas por día', sparkline(stats.actividad), 'Cuentas distintas con una apertura registrada cada día.')}${panel('Importaciones por usuario', bars(stats.importadores, row => row.nombre, row => row.total, '', true), 'Operaciones manuales completadas. Los ejemplos de Margen se cuentan por separado.')}` +
           `${panel('Importación y lectura', formats + `<p class="chart-caption">${stats.ejemplos} importaciones de textos de ejemplo completadas.</p>`)}${panel('Minutos de escucha por voz', bars(stats.voces, row => row.motor === 'native' ? 'Voz del iPhone' : 'Deepgram', row => Math.round(row.segundos / 60), ' min'), 'Los tiempos de lectura y escucha se muestran por separado.')}` +
-          `${panel('Actividad de Repaso', bars([{ titulo: 'Iniciados', n: stats.repasos.iniciados }, { titulo: 'Completados', n: stats.repasos.completados }], row => row.titulo, row => row.n) + `<p class="chart-caption">Duración media al completar ${stats.repasos.duracionMedia ?? '—'} s.</p>`, 'Son conteos del período. Un repaso puede empezar en un período y terminar en otro.')}${panel('Géneros literarios', '<p class="chart-caption">Explora cómo se vería un informe de preferencias declaradas por género literario, con respuestas de muestra.</p>' + buttons.link('Ver preferencias','#preferencias','link back','arrow'))}</div>` +
+          `${panel('Actividad de Repaso', bars([{ titulo: 'Iniciados', n: stats.repasos.iniciados }, { titulo: 'Completados', n: stats.repasos.completados }], row => row.titulo, row => row.n) + `<p class="chart-caption">Duración media al completar ${stats.repasos.duracionMedia ?? '—'} s.</p>`, 'Son conteos del período. Un repaso puede empezar en un período y terminar en otro.')}${stats.demo ? panel('Géneros literarios', '<p class="chart-caption">Explora cómo se vería un informe de preferencias declaradas por género literario, con respuestas de muestra.</p>' + buttons.link('Ver preferencias','#preferencias','link back','arrow')) : ''}</div>` +
           panel('Ayuda, Repaso y audio en la nube', providers + `<p class="chart-caption">${stats.sinCuenta} solicitudes sin cuenta asociada. Un intento puede volver a contarse si llega al proveedor por un reintento.</p>`);
       } catch (error) {
         if (signal.aborted || serial !== request) return;

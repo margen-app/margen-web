@@ -6,6 +6,7 @@ const main=document.querySelector('main');
 const nav=document.querySelector('#navigation');
 const quickNav=document.querySelector('#nav-quick');
 const apiShortcut=document.querySelector('.top-shortcut');
+const signout=document.querySelector('#signout');
 const dialog=document.querySelector('#dialog');
 const toastBox=document.querySelector('#toast');
 const menu=document.querySelector('#menu');
@@ -16,6 +17,8 @@ let requestContext;
 let toastTimer;
 let focusAfterDialog;
 let token=sessionStorage.getItem('margen-admin-key')||'';
+let production=false;
+let operator=null;
 const listingState=new Map();
 const navigation=navGroups.flatMap(([,entries])=>entries);
 const quickDestinations=['inicio','usuarios','estadisticas','documentos'];
@@ -31,7 +34,7 @@ async function api(path, options={}) {
   const method=options.method||'GET';
   const response=await fetch('/api/v1/'+path,{
     method, signal:options.signal,
-    headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},
+    headers:{...(options.body?{'Content-Type':'application/json'}:{}),...(!production&&token?{Authorization:'Bearer '+token}:{})},
     body:options.body?JSON.stringify(options.body):undefined
   });
   const payload=await response.json();
@@ -87,19 +90,22 @@ function openDialog(title,body){
   dialog.showModal();
 }
 
-const accountPages=createAccountPages({main,api,e,icon,buttons,head,date,empty,dialog,openDialog,notify});
+const accountPages=createAccountPages({main,api,e,icon,buttons,head,date,empty,dialog,openDialog,notify,isProduction:()=>production});
 const homePage=createHomePage({main,api,e,icon,buttons,date,empty,models,estados,origenes,linkTo,label,context});
 
 function frame(key){
-  nav.innerHTML=navGroups.map(([name,links])=>'<div class="nav-group"><p class="nav-label">'+e(name)+'</p>'+
-    links.map(([id,text,glyph])=>'<a class="nav-link" href="#'+id+'" '+(key===id?'aria-current="page"':'')+'>'+icon(glyph)+e(text)+'<span class="nav-tail">'+icon('chevron')+'</span></a>').join('')+'</div>').join('');
-  quickNav.innerHTML=quickDestinations.map(id=>{
+  const visible=([id])=>!production||['inicio','usuarios','estadisticas','servicios'].includes(id);
+  nav.innerHTML=navGroups.map(([name,links])=>[name,links.filter(visible)]).filter(([,links])=>links.length).map(([name,links])=>
+    '<div class="nav-group"><p class="nav-label">'+e(name)+'</p>'+links.map(([id,text,glyph])=>'<a class="nav-link" href="#'+id+'" '+(key===id?'aria-current="page"':'')+'>'+icon(glyph)+e(text)+'<span class="nav-tail">'+icon('chevron')+'</span></a>').join('')+'</div>').join('');
+  quickNav.innerHTML=quickDestinations.filter(id=>visible([id])).map(id=>{
     const [,label]=navigation.find(entry=>entry[0]===id);
     return '<a href="#'+id+'" '+(key===id?'aria-current="page"':'')+'>'+e(label)+'</a>';
   }).join('');
   if(key==='servicios')apiShortcut.setAttribute('aria-current','page');
   else apiShortcut.removeAttribute('aria-current');
   document.title=(navigation.find(([id])=>id===key)?.[1]||'Inicio')+' · Margen Administración';
+  quickNav.hidden=menu.hidden=apiShortcut.hidden=production&&!operator;
+  signout.hidden=!production||!operator;
   toggleMenu(false);
 }
 
@@ -304,6 +310,15 @@ async function demo(){
 }
 
 function docs(){
+  if(production){
+    const paths=[['GET','/sesion','Consultar la sesión del operador.'],['POST','/sesion','Ingresar con Supabase Auth.'],['DELETE','/sesion','Cerrar la sesión web.'],
+      ['GET','/resumen','Consultar actividad con consentimiento.'],['GET','/estadisticas','Obtener métricas agregadas.'],['GET','/usuarios','Buscar cuentas registradas en Margen.'],
+      ['GET','/usuarios/{id}','Consultar una cuenta y su estado.'],['POST','/usuarios/{id}/moderacion','Cambiar el acceso a través del backend de Margen.']];
+    main.innerHTML=head('Servicios API','El panel usa Supabase Auth, el backend de Margen y PostgreSQL en Railway.')+
+      '<section class="panel copy-panel"><h2>Rutas del panel</h2><div class="table-wrap"><table class="api-table"><thead><tr><th>Método</th><th>Ruta</th><th>Operación</th></tr></thead><tbody>'+
+      paths.map(([method,path,usage])=>`<tr><td class="method">${e(method)}</td><td data-label="Ruta"><code>/api/v1${e(path)}</code></td><td>${e(usage)}</td></tr>`).join('')+'</tbody></table></div></section>';
+    return;
+  }
   const payload={id_cliente:'8b6856c1-b623-453b-8afd-1cca91c70b3c',documento_id:'ideas',fragmento_id:'ideas-intro',estado:'en_lectura'};
   const ack={datos:{id:'fb7a6240-a423-4dd8-8517-ce34ab403e15',id_cliente:payload.id_cliente,recibido_en:'2026-12-07T16:24:17.051Z',origen:'android',sincronizado:true,duplicado:false}};
   const rows=[
@@ -333,6 +348,29 @@ function docs(){
 }
 
 function credentials(){
+  if(production){
+    operator=null;
+    dialog.close();
+    frame('inicio');
+    main.innerHTML='<section class="panel portal-login"><img src="./margen-logo.png" alt="" width="70" height="70"><div class="pagehead"><div><h1>Administración de Margen</h1><p>Ingresa con tu cuenta de equipo autorizada.</p></div></div>'+
+      '<form><div class="field"><label for="correo">Correo electrónico</label><input type="email" id="correo" name="correo" autocomplete="username" required maxlength="254"></div>'+
+      '<div class="field"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" required maxlength="1024" autocomplete="current-password"></div>'+
+      '<p class="form-error" role="alert"></p><button class="btn primary">Iniciar sesión</button></form></section>';
+    const form=main.querySelector('form');
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      const button=form.querySelector('button');
+      button.disabled=true;
+      const feedback=form.querySelector('.form-error');
+      try{
+        const result=await api('sesion',{method:'POST',body:{correo:form.elements.correo.value,clave:form.elements.clave.value}});
+        operator=result.usuario;
+        route();
+      }catch(error){feedback.textContent=error.message;}
+      finally{form.elements.clave.value='';button.disabled=false;}
+    };
+    return;
+  }
   main.innerHTML=head('Acceso al portal','Ingresa la clave administrativa configurada en el servidor.')+
     '<form class="panel form"><div class="field"><label for="key">Clave administrativa</label><input id="key" type="password" required autocomplete="current-password"></div><div class="form-actions"><button class="btn primary">Acceder</button></div></form>';
   main.querySelector('form').onsubmit=event=>{
@@ -349,7 +387,9 @@ async function route(){
   const signal=requestContext.signal;
   const version=++revision;
   const [key='inicio',raw='',mode='']=location.hash.slice(1).split('/');
-  const active=navigation.some(([id])=>id===key)?key:'inicio';
+  if(production&&!operator)return credentials();
+  const allowed=!production||['inicio','usuarios','estadisticas','servicios'].includes(key);
+  const active=allowed&&navigation.some(([id])=>id===key)?key:'inicio';
   frame(active);
   main.innerHTML='<p class="loading" role="status">Cargando…</p>';
   main.focus({preventScroll:true});
@@ -379,7 +419,21 @@ async function route(){
   }
 }
 
-window.addEventListener('hashchange',route);
+signout.onclick=async()=>{
+  signout.disabled=true;
+  try{await api('sesion',{method:'DELETE'});operator=null;route();}
+  catch(error){notify(error.message);}
+  finally{signout.disabled=false;}
+};
+async function initialize(){
+  try{
+    const session=await api('sesion');
+    production=session.modo==='produccion';
+    operator=session.usuario;
+    window.addEventListener('hashchange',route);
+    route();
+  }catch(error){main.innerHTML=head('No se pudo abrir el panel',error.message);}
+}
 nav.addEventListener('click',event=>{
   if(event.target.closest('a')){toggleMenu(false);menu.focus();}
 });
@@ -388,4 +442,4 @@ api('salud').then(()=>{
   serviceState.textContent='Conexión activa';
   serviceState.parentElement.dataset.online='true';
 }).catch(()=>serviceState.textContent='Conexión no disponible');
-route();
+initialize();

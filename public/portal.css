@@ -57,6 +57,11 @@ body { background: radial-gradient(ellipse 67% 340px at 100% 0%, #f4e0ef, transp
 .nav-island .top-shortcut { min-height: 44px; margin: 0; padding: 0 13px; background: var(--ink); color: #fff9f2; border: 0; }
 .nav-island .top-shortcut:hover { background: #543451; }
 .nav-island .top-shortcut[aria-current] { box-shadow: 0 0 0 2px #d8b4e4; }
+.portal-signout { flex: none; }
+.portal-login { width: min(100%, 460px); margin: 36px auto; padding: clamp(20px, 4vw, 32px); }
+.portal-login img { border-radius: 17px; margin-bottom: 12px; }
+.portal-login .field + .field { margin-top: 12px; }
+.portal-login form button { margin-top: 12px; width: 100%; }
 .nav-popover {
   position: absolute;
   inset: calc(100% + 9px) 0 auto auto;
@@ -236,6 +241,8 @@ tbody tr:hover { background: #fff3ea; }
   .nav-island .brand img { width: 36px; height: 36px; border-radius: 10px; }
   .nav-island .brand strong { font-size: 19px; }
   .nav-island .top-shortcut { padding-inline: 9px; font-size: 11px; }
+  .nav-island:has(.portal-signout:not([hidden])) .top-shortcut { display: none; }
+  .portal-signout { padding-inline: 9px; font-size: 11px; }
   .nav-island .nav-menu { padding-inline: 8px; }
   .nav-menu span { display: none; }
   .portal-hero { min-height: 345px; align-items: start; }

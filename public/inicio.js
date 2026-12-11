@@ -10,6 +10,9 @@ const folders = [
   ['eventos', 'Eventos registrados', 'rose', 'chart', '#estadisticas']
 ];
 
+const eventName = { app_active: 'Apertura de la app', import_finished: 'Importación registrada', reading_interval: 'Intervalo de lectura',
+  listening_interval: 'Intervalo de escucha', review_started: 'Repaso iniciado', review_completed: 'Repaso completado' };
+
 function changeLabel(current, previous) {
   if (current === previous) return 'Sin variación';
   if (!previous) return 'Sin base previa';
@@ -63,7 +66,9 @@ export function createHomePage({ main, api, e, icon, buttons, date, empty, model
   return async function home(signal) {
     const { datos: summary } = await api('resumen', { signal });
     if (signal.aborted) return;
+    const live = summary.demo === false;
     const recent = summary.actividad.map(row => {
+      if(live) return `<div class="event home-event"><span class="stat-icon">${icon('chart')}</span><strong class="event-title">${e(eventName[row.tipo] || 'Actividad registrada')}</strong><time datetime="${e(row.fecha)}">${e(date(row.fecha))}</time></div>`;
       const key = row.coleccion;
       const kind = key === 'documentos' ? 'Documento' : key === 'progresos' ? 'Progreso de lectura' : 'Repaso';
       const info = key === 'documentos' ? estados[row.estado] : key === 'progresos' ? origenes[row.origen] : context(row);
@@ -77,11 +82,11 @@ export function createHomePage({ main, api, e, icon, buttons, date, empty, model
       <p>Lectores, libros y actividad de Margen en un solo lugar.</p>
       <div class="hero-cta">${buttons.link('Ver actividad', '#estadisticas', 'primary', 'chart')}${buttons.link('Ver usuarios', '#usuarios', 'secondary', 'users')}</div></div>
     </section>
-    <section class="home-stats" aria-labelledby="stats-title"><div class="home-section-head"><div><h2 id="stats-title">Estadísticas</h2><p>Muestra comparada con el período anterior</p></div>
+    <section class="home-stats" aria-labelledby="stats-title"><div class="home-section-head"><div><h2 id="stats-title">Estadísticas</h2><p>${live ? 'Datos de Margen comparados con el período anterior' : 'Muestra comparada con el período anterior'}</p></div>
       <label class="home-period">${icon('clock')}<select aria-label="Período de estadísticas"><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option><option value="90">Últimos 90 días</option></select></label></div>
       <div data-home-data aria-live="polite"></div>
     </section>
-    <section class="panel home-recent"><div class="panel-head"><div><h2>Actividad reciente</h2><p>Últimos registros guardados en el portal</p></div>${buttons.link('Ver sincronización', '#sincronizacion', 'secondary', 'arrows')}</div><div class="activity">${recent || empty('Todavía no hay actividad', 'Los cambios guardados aparecerán aquí.')}</div></section>`;
+    <section class="panel home-recent"><div class="panel-head"><div><h2>Actividad reciente</h2><p>${live ? 'Eventos de lectura recibidos con consentimiento' : 'Últimos registros guardados en el portal'}</p></div>${live ? '' : buttons.link('Ver sincronización', '#sincronizacion', 'secondary', 'arrows')}</div><div class="activity">${recent || empty('Todavía no hay actividad', live ? 'Aquí aparecerán los eventos recibidos.' : 'Los cambios guardados aparecerán aquí.')}</div></section>`;
 
     const target = main.querySelector('[data-home-data]');
     const select = main.querySelector('select');
