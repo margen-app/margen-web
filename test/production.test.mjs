@@ -38,7 +38,16 @@ test('Sesiones, acceso a datos y moderación mediante el backend existente', asy
     const path = new URL(url).pathname;
     if (path.endsWith('/token')) return Response.json({ access_token: JSON.parse(options.body).email === 'admin@example.com' ? access : other, expires_in: 3600, refresh_token: 'never_return' });
     if (path.endsWith('/user')) return Response.json({ id: options.headers.Authorization.endsWith(access) ? admin : reader, email_confirmed_at: '2026-12-10T00:00:00Z' });
-    if (path.endsWith('/ban')) { state = 'suspendido'; return Response.json({ account: { userId: reader }, supabase: { banned: false, error: 'auth_unavailable' } }); }
+    if (path.endsWith('/ban')) {
+      const { until } = JSON.parse(options.body);
+      state = until ? 'suspendido' : 'bloqueado';
+      const supabase = until ? { banned: false, error: 'auth_unavailable' } : { banned: true };
+      return Response.json({ account: { userId: reader }, supabase });
+    }
+    if (path.endsWith('/unban')) {
+      state = 'activo';
+      return Response.json({ account: { userId: reader }, supabase: { banned: false } });
+    }
     if (path.endsWith('/logout')) return new Response(null, { status: 204 });
     throw Error('Upstream no esperado');
   } });
@@ -79,6 +88,22 @@ test('Sesiones, acceso a datos y moderación mediante el backend existente', asy
   const payload = JSON.parse(upstream.options.body);
   assert.deepEqual(Object.keys(payload).sort(), ['actor', 'reason', 'until']);
   assert.equal(payload.actor, admin);
+  assert.ok(Math.abs(Date.parse(payload.until) - (Date.now() + 7 * 86_400_000)) < 5000);
   assert.equal((await call(path, { method: 'POST', cookie, body })).status, 409);
+
+  const indefinite = await call(path, { method: 'POST', cookie, body: {
+    estado: 'bloqueado', motivo: 'Bloqueo de prueba', observado: 'suspendido'
+  } });
+  assert.equal(indefinite.status, 200);
+  assert.equal(indefinite.value.datos.estado, 'bloqueado');
+  assert.equal(indefinite.value.datos.aviso, null);
+  const permanentBan = calls.filter(call => call.url.endsWith('/ban')).at(-1);
+  assert.deepEqual(JSON.parse(permanentBan.options.body), { actor: admin, reason: 'Bloqueo de prueba' });
+
+  const restored = await call(path, { method: 'POST', cookie, body: { estado: 'activo', observado: 'bloqueado' } });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.value.datos.estado, 'activo');
+  assert.equal(restored.value.datos.aviso, null);
+  assert.deepEqual(JSON.parse(calls.find(call => call.url.endsWith('/unban')).options.body), { actor: admin });
   assert.match((await call('/api/v1/sesion', { method: 'DELETE', cookie })).headers['Set-Cookie'], /Max-Age=0/);
 });
