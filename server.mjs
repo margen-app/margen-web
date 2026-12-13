@@ -26,8 +26,12 @@ if(production){
   catch { await db.close(); throw new Error('Comprueba la conexión y los permisos de solo lectura de PostgreSQL antes de iniciar el portal.'); }
 }
 const api=production ? createProductionAPI(db,config,{send,fail,bodyOf}) : createAPI(db,await createDemoAccess(process.env,host));
-const files=new Set(['/index.html','/styles.css','/app.js','/data.js','/cuentas.js','/cuentas.css','/inicio.js','/estadisticas.js','/portal.css','/margen-logo.png','/icon.svg','/book.svg','/font.woff2','/font-license.txt']);
-const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.txt':'text/plain'};
+const files=new Set([
+  '/index.html','/styles.css','/app.js','/data.js','/cuentas.js','/cuentas.css','/inicio.js','/estadisticas.js',
+  '/graficos.js','/graficos.css','/portal.css','/margen-logo.png','/icon.svg','/book.svg','/font.woff2','/font-license.txt',
+  '/art/libro.svg','/art/auriculares.svg','/art/estrella.svg','/art/nota.svg','/art/trazo.avif','/art/margen.svg'
+]);
+const types={'.html':'text/html','.css':'text/css','.js':'text/javascript','.svg':'image/svg+xml','.png':'image/png','.avif':'image/avif','.woff2':'font/woff2','.txt':'text/plain'};
 const server=createServer(async (req,res)=>{
   const url=new URL(req.url,'http://localhost');
   res.setHeader('X-Content-Type-Options','nosniff');
