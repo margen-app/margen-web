@@ -30,6 +30,7 @@ test('Sesiones, acceso a datos y moderación mediante el backend existente', asy
   let state = 'activo';
   const data = {
     overview: async () => ({ demo: false, actividad: [] }),
+    statistics: async (period, { includeCohorts }) => ({ period, cohortes: includeCohorts ? {} : null }),
     profile: async id => ({ id, estado: state, demo: false, historial: [] }),
     getUser: async id => id === reader ? { id, estado: state } : null
   };
@@ -63,6 +64,7 @@ test('Sesiones, acceso a datos y moderación mediante el backend existente', asy
   }
 
   assert.equal((await call('/api/v1/resumen')).status, 401);
+  assert.equal((await call('/api/v1/estadisticas')).status, 401);
   assert.equal((await call('/api/v1/sesion', { method: 'POST', from: 'https://otro.example' })).status, 403);
   assert.equal(calls.length, 0);
   const rejected = await call('/api/v1/sesion', { method: 'POST', body: { correo: 'lector@example.com', clave: 'solo-prueba' } });
@@ -74,6 +76,8 @@ test('Sesiones, acceso a datos y moderación mediante el backend existente', asy
   assert.equal(session.headers['Cache-Control'], 'no-store');
   const cookie = session.headers['Set-Cookie'].split(';')[0];
   assert.equal((await call('/api/v1/resumen', { cookie })).status, 200);
+  assert.deepEqual((await call('/api/v1/estadisticas?dias=90', { cookie })).value.datos, { period: 90, cohortes: {} });
+  assert.deepEqual((await call('/api/v1/estadisticas?dias=7&vista=resumen', { cookie })).value.datos, { period: 7, cohortes: null });
   assert.equal((await call('/api/v1/documentos', { cookie })).status, 404);
   assert.equal((await call('/api/v1/usuarios/' + admin + '/moderacion', { method: 'POST', cookie })).status, 403);
   const path = '/api/v1/usuarios/' + reader + '/moderacion';
