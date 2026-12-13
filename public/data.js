@@ -23,6 +23,18 @@ export const models={
 };
 
 const paths={
+  logout:'<path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/>',
+  down:'<path d="m6 9 6 6 6-6"/>',
+  rise:'<path d="m3 17 7-7 4 4 7-8M14 6h7v7"/>',
+  fall:'<path d="m3 7 7 7 4-4 7 8M14 18h7v-7"/>',
+  line:'<path d="M3 3v17h18M6 15l5-6 4 3 6-7"/>',
+  table:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M10 9v11"/>',
+  headphones:'<path d="M3 16v-4a9 9 0 0 1 18 0v4"/><rect x="3" y="12" width="5" height="8" rx="2"/><rect x="16" y="12" width="5" height="8" rx="2"/>',
+  audio:'<path d="M4 10v4m4-8v12m4-15v18m4-13v8m4-6v4"/>',
+  book:'<path d="M12 6C8 3 4 4 2 4v15c3-1 7-1 10 1 3-2 7-2 10-1V4c-2 0-6-1-10 2Zm0 0v14"/>',
+  hint:'<path d="M9 18h6m-5 3h4M9 15c0-2-4-3-4-7a7 7 0 0 1 14 0c0 4-4 5-4 7Z"/>',
+  message:'<path d="M3 17V7a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H9l-6 3zM8 9h8m-8 4h5"/>',
   home:'<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/>',
   users:'<circle cx="9" cy="7" r="3"/><path d="M3 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M16 4a3 3 0 0 1 0 6m1 4a5 5 0 0 1 4 5v2"/>',
   chart:'<path d="M3 3v17h18M8 16v-5m5 5V6m5 10V9"/>',

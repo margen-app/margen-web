@@ -205,7 +205,7 @@ export function createAPI(db,access) {
       if(url.pathname==='/api/v1/estadisticas' && req.method==='GET'){
         const period = Number(url.searchParams.get('dias') ?? 30);
         if (![7, 30, 90].includes(period)) fail(422,'Selecciona un período de 7, 30 o 90 días.');
-        return send(res,200,{datos:dashboardAnalytics(period)});
+        return send(res,200,{datos:dashboardAnalytics(period, { includeCohorts: url.searchParams.get('vista') !== 'resumen' })});
       }
       if(url.pathname==='/api/v1/preferencias' && req.method==='GET'){
         return send(res,200,{datos:demoPreferences()});

@@ -1,3 +1,5 @@
+import { adoptionFeatures } from './activity-statistics.mjs';
+
 const dayMs = 86_400_000;
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit' });
 const calendarDay = () => dayFormat.format(new Date());
@@ -18,24 +20,36 @@ const accounts = [
 function sample(today) {
   const events = [];
   const usage = [];
+  const grants = new Map();
+  const histories = [179, 168, 145, 83, 25, 17, 12, 8];
   const emit = (user_id, event_type, day, fields) => events.push({ user_id, event_type, day, fields });
   for (const account of accounts.filter(item => item.consentimiento)) {
     const { id, index, interrupcion } = account;
-    for (let i = interrupcion; i < 180; i++) {
+    const history = histories[index];
+    if (index > 0) grants.set(id, shift(today, -history - (index % 3 === 1 ? 8 : 2)));
+    for (let i = interrupcion; i <= history; i++) {
       if ((i + index * 2) % (4 + index % 3) === 2 || (i + index) % 11 === 7) continue;
       const day = shift(today, -i);
-      const format = formats[(i + index) % formats.length];
+      const book = Math.floor(i / 5);
+      const format = formats[(book + index) % formats.length];
+      const documentId = book % 4 === 0 ? `${id}-single-${i}` : `${id}-book-${book}`;
+      const reference = i < 100 ? { documentId } : {};
       emit(id, 'app_active', day, { localDate: day, timeZone: 'America/Lima' });
-      emit(id, 'reading_interval', day, { format, sessionId: `${id}-r-${i}`, seconds: 420 + (i * 79 + index * 173) % 1900 });
-      if ((i + index) % 3 === 0) emit(id, 'listening_interval', day, { format, sessionId: `${id}-a-${i}`, voiceEngine: i % 2 ? 'native' : 'deepgram', seconds: 230 + (i * 59) % 1000 });
+      if ((i + index) % 5 !== 1) emit(id, 'reading_interval', day, { ...reference, format, sessionId: `${id}-r-${i}`, seconds: 420 + (i * 79 + index * 173) % 1900 });
+      if ((i + index) % 3 === 0) emit(id, 'listening_interval', day, { ...reference, format, sessionId: `${id}-a-${i}`, voiceEngine: i % 2 ? 'native' : 'deepgram', seconds: 230 + (i * 59) % 1000 });
       if ((i + index) % (3 + index % 4) === 0) {
+        const result = i % 17 === 0 ? 'failed' : i % 13 === 0 ? 'cancelled' : 'completed';
+        const imported = i % 7 === 0 ? { documentId: `${id}-unused-${i}` } : reference;
         emit(id, 'import_finished', day, { operationId: `${id}-${i}`, format,
-          origin: i % 9 === 0 ? 'bundled_example' : 'manual', result: i % 17 === 0 ? 'failed' : i % 13 === 0 ? 'cancelled' : 'completed' });
+          origin: i % 9 === 0 ? 'bundled_example' : 'manual', result, ...(result === 'completed' ? imported : {}) });
       }
       if ((i + index) % 4 === 0) {
-        emit(id, 'review_started', day, { questionCount: 3 });
-        if (i % 5 !== 0) emit(id, 'review_completed', day, { questionCount: 3, durationSeconds: 65 + (i * 19 + index * 41) % 200 });
+        const attempt = i < 100 ? { attemptId: `${id}-repaso-${i}` } : {};
+        emit(id, 'review_started', day, { ...attempt, questionCount: 3 });
+        if (i % 5 !== 0) emit(id, 'review_completed', i % 3 ? day : shift(day, 1),
+          { ...attempt, questionCount: 3, durationSeconds: 65 + (i * 19 + index * 41) % 200 });
       }
+      if ((i + index) % 3 === 1) emit(id, 'help_shown', day, { action: actions[(i + index * 2) % 3] });
       if ((i + index) % 2 === 0) {
         const action = actions[(i + index * 3) % actions.length];
         usage.push({ day, action, user_id: id, outcome: i % 9 === 0 ? 'provider_error' : 'ok',
@@ -49,7 +63,53 @@ function sample(today) {
     usage.push({ day: shift(today, -i), action, user_id: null,
       outcome: i % 13 === 0 ? 'timeout' : 'ok', latency_ms: 890 + i * 33, total_tokens: action !== 'speech' && i % 13 ? 521 + i : null });
   }
-  return { events, usage };
+  return { events, usage, grants };
+}
+
+const isReading = event => ['reading_interval', 'listening_interval'].includes(event.event_type) && event.fields.seconds > 0;
+
+function demoCohorts({ events, grants }, from, today) {
+  const readerDays = new Map();
+  const documentDays = new Map();
+  const imported = new Map();
+  const starts = new Map();
+  const finishes = new Map();
+  const key = (account, reference) => `${account}/${reference}`;
+  const addDay = (map, id, day) => {
+    if (!map.has(id)) map.set(id, new Set());
+    map.get(id).add(day);
+  };
+  const earliest = (map, id, event) => {
+    if (!map.has(id) || event.day < map.get(id).day) map.set(id, event);
+  };
+  for (const event of events) {
+    const { user_id, day, event_type, fields } = event;
+    if (isReading(event)) {
+      addDay(readerDays, user_id, day);
+      if (fields.documentId) addDay(documentDays, key(user_id, fields.documentId), day);
+    }
+    if (event_type === 'import_finished' && fields.documentId) earliest(imported, key(user_id, fields.documentId), event);
+    if (event_type === 'review_started' && fields.attemptId) earliest(starts, key(user_id, fields.attemptId), event);
+    if (event_type === 'review_completed' && fields.attemptId) addDay(finishes, key(user_id, fields.attemptId), day);
+  }
+  const rate = (cohort, achieved) => ({ base: cohort.length, total: cohort.filter(achieved).length });
+  const inWindow = (days, fromDay, lastDay) => [...(days ?? [])].some(day => day >= fromDay && day <= lastDay);
+  const mature = (day, length) => day >= from && shift(day, length) <= today;
+  const readers = [...readerDays.values()].map(days => ({ days, first: [...days].sort()[0] }));
+  const documents = [...documentDays.values()].map(days => ({ days, first: [...days].sort()[0] }));
+  const importsInPeriod = [...imported].filter(([, event]) => event.day >= from);
+  return {
+    primeraLectura: rate([...grants].filter(([, day]) => mature(day, 7)),
+      ([id, day]) => inWindow(readerDays.get(id), day, shift(day, 6))),
+    segundaSemana: rate(readers.filter(({ first }) => mature(first, 14)),
+      ({ days, first }) => inWindow(days, shift(first, 7), shift(first, 13))),
+    documentosRetomados: rate(documents.filter(({ first }) => first >= from),
+      ({ days, first }) => inWindow(days, shift(first, 1), shift(first, 7))),
+    conversion: formats.map(formato => ({ formato, ...rate(importsInPeriod.filter(([, event]) => event.fields.format === formato),
+      ([id]) => documentDays.has(id)) })),
+    finalizacionRepaso: rate([...starts].filter(([, event]) => event.day >= from),
+      ([id, event]) => inWindow(finishes.get(id), event.day, today))
+  };
 }
 
 function streak(events, today) {
@@ -71,7 +131,10 @@ function streak(events, today) {
 }
 
 function metrics(events, usage, dayList) {
-  const active = events.filter(e => e.event_type === 'app_active');
+  const active = events.filter(isReading);
+  const activeUsers = new Set(active.map(event => event.user_id));
+  const activeDays = [...new Set(active.map(event => event.day))].sort();
+  const opens = events.filter(e => e.event_type === 'app_active');
   const imports = events.filter(e => e.event_type === 'import_finished' && e.fields.origin === 'manual');
   const readings = events.filter(e => e.event_type === 'reading_interval');
   const listening = events.filter(e => e.event_type === 'listening_interval');
@@ -81,7 +144,12 @@ function metrics(events, usage, dayList) {
   const seconds = rows => sum(rows, row => row.fields.seconds);
   const sessions = rows => new Set(rows.filter(row => row.fields.sessionId).map(row => `${row.user_id}/${row.fields.sessionId}`)).size;
   return {
-    usuariosActivos: new Set(active.map(event => event.user_id)).size,
+    usuariosActivos: activeUsers.size,
+    diasLectura: activeDays.length, ultimaLectura: activeDays.at(-1) ?? null,
+    adopcion: Object.fromEntries(adoptionFeatures.map(feature => [feature,
+      new Set(events.filter(event => activeUsers.has(event.user_id) && (
+        event.event_type === feature || event.fields.action === feature || event.fields.voiceEngine === feature
+      )).map(event => event.user_id)).size])),
     eventos: events.length,
     tokensInformados: sum(usage, row => row.total_tokens),
     sesionesLectura: sessions(readings), sesionesEscucha: sessions(listening),
@@ -89,6 +157,7 @@ function metrics(events, usage, dayList) {
       const traffic = usage.filter(e => e.day === fecha);
       const ofDay = rows => rows.filter(e => e.day === fecha);
       return { fecha, usuarios: new Set(ofDay(active).map(e => e.user_id)).size,
+        aperturas: new Set(ofDay(opens).map(e => e.user_id)).size,
         eventos: ofDay(events).length, tokens: sum(traffic, row => row.total_tokens), solicitudes: traffic.length,
         lectura: seconds(ofDay(readings)), escucha: seconds(ofDay(listening)),
         importaciones: ofDay(imports).filter(e => e.fields.result === 'completed').length,
@@ -124,10 +193,11 @@ const genres = [
   ['Historia', 8, 9, 2, 2], ['Romance', 14, 5, 3, 2], ['Ensayo', 5, 6, 2, 1]
 ].map(([genero, femenino, masculino, otra, noIndica]) => ({ genero, femenino, masculino, otra, noIndica }));
 
-export function dashboardAnalytics(period) {
+export function dashboardAnalytics(period, { includeCohorts = true } = {}) {
   const today = calendarDay();
   const days = Array.from({ length: period }, (_, i) => shift(today, i + 1 - period));
-  const { events, usage } = sample(today);
+  const simulation = sample(today);
+  const { events, usage } = simulation;
   const inside = event => event.day >= days[0];
   const previousStart = shift(days[0], -period);
   const previous = event => event.day >= previousStart && event.day < days[0];
@@ -135,9 +205,9 @@ export function dashboardAnalytics(period) {
   const manual = recent.filter(e => e.event_type === 'import_finished' && e.fields.origin === 'manual' && e.fields.result === 'completed');
   const importadores = accounts.filter(e => e.consentimiento).map(({ id, nombre }) => ({
     id, nombre, total: manual.filter(e => e.user_id === id).length
-  })).sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'));
+  })).filter(row => row.total > 0).sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'));
   const { usuariosActivos, importaciones, tokensInformados, eventos, lectura, escucha, sesionesLectura, sesionesEscucha, repasos, solicitudes } = metrics(events.filter(previous), usage.filter(previous), []);
-  return { demo: true, desde: days[0], hasta: today, importadores,
+  return { demo: true, desde: days[0], hasta: today, importadores, cohortes: includeCohorts ? demoCohorts(simulation, days[0], today) : null,
     anterior: { usuariosActivos, importaciones, tokensInformados, eventos, lectura, escucha, sesionesLectura, sesionesEscucha,
       repasos: repasos.completados, solicitudes: solicitudes.reduce((total, row) => total + row.total, 0) },
     ...metrics(recent, usage.filter(inside), days) };
@@ -165,8 +235,10 @@ async function summaries(db) {
     const row = latest.get(account.id);
     const estado = moderation(row, now);
     const imports = own.filter(e => e.day >= shift(today, -29) && e.event_type === 'import_finished' && e.fields.origin === 'manual' && e.fields.result === 'completed');
+    const latestReading = own.find(isReading)?.day ?? null;
     return { ...account, estado, hasta: estado === 'suspendido' ? row.hasta : null, version: row?.version ?? 0,
-      ultima: activity?.ultima ?? null, racha: activity?.actual ?? null, importaciones: account.consentimiento ? imports.length : null };
+      ultima: activity?.ultima ?? null, ultimaLectura: latestReading, racha: activity?.actual ?? null,
+      importaciones: account.consentimiento ? imports.length : null };
   }), userEvents };
 }
 

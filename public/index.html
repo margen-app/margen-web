@@ -4,21 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Margen · Administración</title>
-<link rel="icon" href="./margen-logo.png" type="image/png">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="./styles.css">
 <link rel="stylesheet" href="./cuentas.css">
 <link rel="stylesheet" href="./portal.css">
+<link rel="stylesheet" href="./graficos.css">
 <script type="module" src="./app.js"></script>
 </head>
 <body>
 <a class="skip" href="#principal">Ir al contenido</a>
 <header class="portal-top">
   <div class="nav-island">
-    <a href="#inicio" class="brand"><img src="./margen-logo.png" width="42" height="42" alt=""><strong>Margen</strong></a>
-    <nav class="nav-quick" id="nav-quick" aria-label="Navegación principal" hidden></nav>
-    <button type="button" class="nav-menu" id="menu" aria-controls="nav-popover" aria-expanded="false" aria-label="Abrir navegación" hidden></button>
-    <a class="top-shortcut" href="#servicios" hidden>Servicios API <span id="external-icon"></span></a>
-    <button type="button" class="btn secondary portal-signout" id="signout" hidden>Cerrar sesión</button>
+    <a href="#inicio" class="brand"><img src="./icon.svg" width="40" height="40" alt=""><strong>Margen</strong></a>
+    <div class="nav-center">
+      <nav class="nav-quick" id="nav-quick" aria-label="Navegación principal" hidden></nav>
+      <button type="button" class="nav-menu" id="menu" aria-controls="nav-popover" aria-expanded="false" aria-label="Abrir navegación" hidden></button>
+    </div>
+    <div class="nav-end">
+      <a class="top-shortcut" href="#servicios" hidden>Servicios API <span id="external-icon"></span></a>
+      <button type="button" class="portal-signout" id="signout" aria-label="Cerrar sesión" title="Cerrar sesión" hidden>Cerrar sesión</button>
+    </div>
     <div class="nav-popover" id="nav-popover" hidden>
       <nav id="navigation" aria-label="Todas las secciones"></nav>
       <p class="nav-service"><span class="nav-status-dot" aria-hidden="true"></span><span id="service-state">Comprobando conexión</span></p>

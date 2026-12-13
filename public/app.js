@@ -1,6 +1,6 @@
 import { estados, origenes, models, icon, navGroups } from './data.js';
 import { createAccountPages } from './cuentas.js';
-import { createHomePage, bookLandscape } from './inicio.js';
+import { createHomePage } from './inicio.js';
 import { createStatisticsPage } from './estadisticas.js';
 
 const main=document.querySelector('main');
@@ -21,7 +21,7 @@ let production=false;
 let operator=null;
 const listingState=new Map();
 const navigation=navGroups.flatMap(([,entries])=>entries);
-const quickDestinations=['inicio','usuarios','estadisticas','documentos'];
+const quickDestinations=['inicio','estadisticas','usuarios','documentos'];
 const stamp=new Intl.DateTimeFormat('es-PE',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/Lima'});
 const e=value=>String(value??'').replace(/[&<>"']/g,character=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 const date=value=>value?stamp.format(new Date(value)):'—';
@@ -75,7 +75,8 @@ function toggleMenu(open){
   menu.setAttribute('aria-label',open?'Cerrar navegación':'Abrir navegación');
   if(open) (nav.querySelector('[aria-current]')||nav.querySelector('a'))?.focus();
 }
-menu.innerHTML=icon('menu')+'<span>Más</span>';
+menu.innerHTML=icon('menu')+'<span>Más</span>'+icon('down');
+signout.innerHTML=icon('logout');
 menu.onclick=()=>toggleMenu(shade.hidden);
 shade.onclick=()=>{toggleMenu(false);menu.focus();};
 document.addEventListener('keydown',event=>{
@@ -92,16 +93,16 @@ function openDialog(title,body){
 }
 
 const accountPages=createAccountPages({main,api,e,icon,buttons,head,date,empty,dialog,openDialog,notify,isProduction:()=>production});
-const homePage=createHomePage({main,api,e,icon,buttons,date,empty,models,estados,origenes,linkTo,label,context});
-const statisticsPage=createStatisticsPage({main,api,e,icon,isProduction:()=>production});
+const homePage=createHomePage({main,api,e,icon,date,empty,models,estados,origenes,linkTo,label,context});
+const statisticsPage=createStatisticsPage({main,api,e});
 
 function frame(key){
   const visible=([id])=>!production||['inicio','usuarios','estadisticas','servicios'].includes(id);
   nav.innerHTML=navGroups.map(([name,links])=>[name,links.filter(visible)]).filter(([,links])=>links.length).map(([name,links])=>
     '<div class="nav-group"><p class="nav-label">'+e(name)+'</p>'+links.map(([id,text,glyph])=>'<a class="nav-link" href="#'+id+'" '+(key===id?'aria-current="page"':'')+'>'+icon(glyph)+e(text)+'<span class="nav-tail">'+icon('chevron')+'</span></a>').join('')+'</div>').join('');
   quickNav.innerHTML=quickDestinations.filter(id=>visible([id])).map(id=>{
-    const [,label]=navigation.find(entry=>entry[0]===id);
-    return '<a href="#'+id+'" '+(key===id?'aria-current="page"':'')+'>'+e(label)+'</a>';
+    const [,label,glyph]=navigation.find(entry=>entry[0]===id);
+    return '<a href="#'+id+'" '+(key===id?'aria-current="page"':'')+'>'+icon(glyph)+e(label)+'</a>';
   }).join('');
   if(key==='servicios')apiShortcut.setAttribute('aria-current','page');
   else apiShortcut.removeAttribute('aria-current');
@@ -355,11 +356,15 @@ function credentials(){
   dialog.close();
   frame('acceso');
   document.title='Acceso · Margen Administración';
-  main.innerHTML=`<section class="portal-access-view" aria-labelledby="access-title">${bookLandscape('access-art')}
-    <div class="access-content"><p class="hero-caption">${icon('library')} Portal administrativo</p><h1 id="access-title">Iniciar sesión</h1><p>${production?'Usa la cuenta de Supabase que el equipo autorizó para administrar Margen.':'Ingresa con la cuenta de la demostración local.'}</p>
+  main.innerHTML=`<section class="portal-access-view" aria-labelledby="access-title">
+    <div class="access-art"><div class="access-mark">
+      <img src="./art/margen.svg" alt="Margen" width="804" height="360">
+      ${['libro','estrella','auriculares','nota'].map(name=>`<img class="sticker-${name}" src="./art/${name}.svg" alt="">`).join('')}
+    </div></div>
+    <div class="access-content"><p class="access-brand"><img src="./icon.svg" alt="" width="32" height="32">Portal administrativo</p><h1 id="access-title">Iniciar sesión</h1><p>${production?'Usa tu cuenta autorizada para administrar Margen.':'Ingresa con la cuenta de la demostración local.'}</p>
     <form class="access-form"><div class="field"><label for="correo">Correo electrónico</label><input type="email" id="correo" name="correo" autocomplete="username" required maxlength="254" placeholder="${production?'tu@correo.com':'demo@margen.local'}"></div>
     <div class="field"><label for="clave">Contraseña</label><input type="password" id="clave" name="clave" required maxlength="1024" autocomplete="current-password"></div>
-    <p class="form-error" role="alert"></p><button class="btn orange">Entrar al panel ${icon('arrow')}</button></form>${production?'':'<p class="access-note">Correo: <strong>demo@margen.local</strong>. Usa la clave configurada para la demostración local.</p>'}</div></section>`;
+    <p class="form-error" role="alert"></p><button class="btn primary">Entrar al panel ${icon('arrow')}</button></form>${production?'':'<p class="access-note">Usa <strong>demo@margen.local</strong> y la clave de la demostración local.</p>'}</div></section>`;
   main.focus({preventScroll:true});
   window.scrollTo(0,0);
   const form=main.querySelector('form');
