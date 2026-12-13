@@ -1,8 +1,9 @@
+import { bindChart, chartPanel, duration, formats, voicePanel } from './graficos.js';
+
 const statuses = { activo: 'Activa', suspendido: 'Suspendida', bloqueado: 'Bloqueada' };
 const number = new Intl.NumberFormat('es-PE');
 const day = new Intl.DateTimeFormat('es-PE', { timeZone: 'UTC', day: 'numeric', month: 'short' });
 const shortDate = value => value ? day.format(new Date(value + 'T00:00:00Z')) : '—';
-const minutes = seconds => number.format(Math.round(seconds / 60)) + ' min';
 const badge = status => `<span class="badge" data-tone="${status}">${statuses[status]}</span>`;
 const demoNote = text => `<p class="demo-note"><strong>Demostración</strong> ${text}</p>`;
 
@@ -35,9 +36,9 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
     function render() {
       const term = query.value.trim().toLocaleLowerCase('es');
       const result = rows.filter(row => (!filter.value || row.estado === filter.value) && `${row.nombre} ${row.correo}`.toLocaleLowerCase('es').includes(term));
-      target.innerHTML = result.length ? table('Usuarios', ['Cuenta', 'Acceso', 'Estadísticas', 'Último día observado', 'Importaciones · 30 días', 'Abrir'],
+      target.innerHTML = result.length ? table('Usuarios', ['Cuenta', 'Acceso', 'Estadísticas', 'Última lectura o escucha', 'Importaciones · 30 días', 'Abrir'],
         result.map(row => [`<a class="tr-link" href="${accountLink(row.id)}">${e(row.nombre)}</a><small class="table-sub">${e(row.correo)}</small>`,
-          badge(row.estado), row.consentimiento ? 'Con permiso' : 'Sin permiso', e(shortDate(row.ultima)), e(row.importaciones ?? '—'),
+          badge(row.estado), row.consentimiento ? 'Con permiso' : 'Sin permiso', e(shortDate(row.ultimaLectura)), e(row.importaciones ?? '—'),
           `<a class="table-action icon-btn" href="${accountLink(row.id)}" aria-label="Abrir ${e(row.nombre)}">${icon('up')}</a>`])) : empty('No encontramos cuentas', 'Prueba con otro nombre, correo o estado.');
     }
     query.addEventListener('input', render);
@@ -60,9 +61,9 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
       const pages = Math.max(1, Math.ceil(result.total / result.limite));
       if (page > pages) { page = pages; return refresh(); }
       totalArea.innerHTML = totals([['Cuentas registradas', counts.total, 'warm'], ['Activas', counts.activo, 'lilac'], ['Suspendidas', counts.suspendido, 'rose'], ['Bloqueadas', counts.bloqueado, 'neutral']]);
-      target.innerHTML = result.datos.length ? table('Usuarios', ['Cuenta', 'Acceso', 'Estadísticas', 'Último día observado', 'Importaciones · 30 días', 'Abrir'],
+      target.innerHTML = result.datos.length ? table('Usuarios', ['Cuenta', 'Acceso', 'Estadísticas', 'Última lectura o escucha', 'Importaciones · 30 días', 'Abrir'],
         result.datos.map(row => [`<a class="tr-link" href="${accountLink(row.id)}">${e(row.nombre)}</a><small class="table-sub">${e(row.id)}</small>`,
-          badge(row.estado), row.consentimiento ? 'Con permiso' : 'Sin permiso', e(shortDate(row.ultima)), e(row.importaciones ?? '—'),
+          badge(row.estado), row.consentimiento ? 'Con permiso' : 'Sin permiso', e(shortDate(row.ultimaLectura)), e(row.importaciones ?? '—'),
           `<a class="table-action icon-btn" href="${accountLink(row.id)}" aria-label="Abrir ${e(row.nombre)}">${icon('up')}</a>`])) : empty('No encontramos cuentas', 'Prueba con otro nombre, identificador o estado.');
       if (pages > 1) target.insertAdjacentHTML('beforeend', `<div class="pagination"><button type="button" data-step="-1" class="btn secondary" ${page === 1 ? 'disabled' : ''}>Anterior</button><span>Página ${page} de ${pages}</span><button type="button" data-step="1" class="btn secondary" ${page === pages ? 'disabled' : ''}>Siguiente</button></div>`);
       target.querySelectorAll('[data-step]').forEach(button=>button.onclick=()=>{page+=Number(button.dataset.step);refresh().catch(report);});
@@ -77,10 +78,13 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
   async function profile(id, signal) {
     const { datos: user, protegida } = await api('usuarios/' + encodeURIComponent(id), { signal });
     if (signal.aborted) return;
+    signal.addEventListener('abort', () => disconnectChart?.(), { once: true });
     renderProfile({ ...user, protegida }, signal);
   }
 
+  let disconnectChart;
   function renderProfile(user, signal) {
+    disconnectChart?.();
     const available = user.estado === 'activo';
     const action = user.protegida ? '<p class="note">Esta cuenta pertenece al equipo administrador.</p>' : available ? buttons.action('Suspender', 'suspendido', 'secondary') + buttons.action('Bloquear', 'bloqueado', 'danger') :
       buttons.action('Reactivar', 'activo', 'primary') + (user.estado === 'suspendido' ? buttons.action('Bloquear', 'bloqueado', 'danger') : '');
@@ -93,11 +97,16 @@ export function createAccountPages({ main, api, e, icon, buttons, head, date, em
     main.innerHTML = buttons.link('Volver a Usuarios', '#usuarios', 'link back', 'left') + head(user.nombre, user.correo || user.id) +
       (user.demo ? demoNote('El estado solo se aplica a esta cuenta ficticia.') : user.aviso ? `<p class="demo-note" role="status">${e(user.aviso)}</p>` : '') +
       panel('Acceso y consentimiento', `<dl class="account-meta"><div><dt>Estado</dt><dd>${badge(user.estado)}</dd></div><div><dt>Consentimiento de estadísticas</dt><dd>${user.consentimiento ? 'Otorgado' : 'Sin permiso'}</dd></div>${user.hasta ? `<div><dt>Suspensión hasta</dt><dd>${e(date(user.hasta))}</dd></div>` : ''}</dl><div class="account-actions">${action}</div>`) +
-      (activity ? totals([['Importaciones manuales', activity.importaciones, 'warm'], ['Lectura', minutes(activity.lectura), 'lilac'], ['Escucha', minutes(activity.escucha), 'rose'], ['Repasos completados', activity.repasos.completados, 'neutral']]) +
-        `<div class="account-charts">${panel('Racha observada', `<div class="streak-summary"><span><strong>${streak.actual}</strong> días actuales</span><span><strong>${streak.record}</strong> días de récord</span></div><div class="streak-map" aria-hidden="true">${streak.calendario.map(item => `<span${item.activo ? ' class="opened"' : ''} title="${item.fecha}${item.activo ? ' · Abrió la app' : ''}"></span>`).join('')}</div><p class="chart-caption">${streak.calendario.filter(item => item.activo).length} días activos en 13 semanas. Última apertura observada ${e(shortDate(streak.ultima))}.</p><details class="chart-data"><summary>Ver fechas activas</summary><p>${streak.calendario.filter(item => item.activo).map(item => e(shortDate(item.fecha))).join(', ') || 'Sin aperturas registradas.'}</p></details>`, 'Calculada a partir de aperturas recibidas. Una apertura cuenta como un día.')}` +
-        `${panel('Importaciones por formato', bars(activity.formatos, row => row.formato, row => row.completas), 'Operaciones manuales completadas en los últimos 30 días.')}</div>` :
+      (activity ? panel('Actividad de los últimos 30 días',
+        totals([['Días de lectura o escucha', activity.diasLectura, 'lilac'], ['Lectura', duration(activity.lectura), 'warm'],
+          ['Escucha', duration(activity.escucha), 'neutral'], ['Repasos completados', activity.repasos.completados, 'rose']]) +
+        `<p class="chart-caption">Última lectura o escucha observada <strong>${e(shortDate(user.ultimaLectura))}</strong> · ${number.format(activity.importaciones)} importaciones manuales completadas.</p>`) +
+        `<div class="report-grid lead profile-charts">${chartPanel('Actividad diaria · 30 días')}${formats(activity)}</div>` +
+        `<div class="report-grid profile-charts">${panel('Racha observada', `<div class="streak-summary"><span><strong>${streak.actual}</strong> días actuales</span><span><strong>${streak.record}</strong> días de récord</span></div><div class="streak-map" aria-hidden="true">${streak.calendario.map(item => `<span${item.activo ? ' class="opened"' : ''} title="${item.fecha}${item.activo ? ' · Abrió la app' : ''}"></span>`).join('')}</div><p class="chart-caption">${streak.calendario.filter(item => item.activo).length} días activos en 13 semanas. Última apertura observada ${e(shortDate(streak.ultima))}</p><details class="chart-data"><summary>Ver fechas activas</summary><p>${streak.calendario.filter(item => item.activo).map(item => e(shortDate(item.fecha))).join(', ') || 'Sin aperturas registradas.'}</p></details>`, 'Calculada a partir de aperturas recibidas. Una apertura cuenta como un día.')}` +
+        `${voicePanel(activity)}</div>` :
         panel('Actividad de lectura', empty('Sin permiso de estadísticas', 'Esta cuenta no comparte aperturas, importaciones, tiempos ni repasos.'))) +
       panel('Historial de moderación', user.historial.length ? history : empty('Todavía no hay cambios', 'Las suspensiones, bloqueos y reactivaciones se registran aquí.'));
+    if (activity) disconnectChart = bindChart(main.querySelector('.time-series'), activity.actividad);
     main.querySelectorAll('.account-actions [data-action]').forEach(button => button.addEventListener('click', () => confirm(user, button.dataset.action, signal)));
   }
 
