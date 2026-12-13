@@ -54,7 +54,7 @@ export function createProductionAPI(data, config, { send, fail, bodyOf, fetchImp
     if (path === '/api/v1/estadisticas' && method === 'GET') {
       const period = Number(url.searchParams.get('dias') ?? 30);
       if (![7, 30, 90].includes(period)) fail(422, 'Selecciona un período de 7, 30 o 90 días.');
-      return send(res, 200, { datos: await data.statistics(period) });
+      return send(res, 200, { datos: await data.statistics(period, { includeCohorts: url.searchParams.get('vista') !== 'resumen' }) });
     }
     if (path === '/api/v1/usuarios' && method === 'GET') {
       const q = (url.searchParams.get('q') || '').trim().slice(0, 120);
