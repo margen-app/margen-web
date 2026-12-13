@@ -11,7 +11,7 @@ Entra con `demo@margen.local` y la clave generada para este equipo en `.data/cla
 ## Usuarios y estadísticas
 
 - **Usuarios** permite buscar cuentas de muestra, consultar la actividad, suspender por 1, 7 o 30 días, bloquear y reactivar. Las decisiones se guardan en `demo_moderacion` y se muestran en el historial del perfil.
-- **Estadísticas** aplica las categorías que usa la app a datos ficticios. La selección de período ofrece 7, 30 y 90 días. La racha observada y las importaciones por usuario se abren desde el perfil.
+- **Estadísticas** muestra lectura y escucha, adopción de funciones, tasas por cohorte y uso de proveedores para 7, 30 o 90 días. La demostración usa datos ficticios. El perfil de usuario muestra la última lectura o escucha, las importaciones y la racha de aperturas.
 - **Géneros literarios** muestra una encuesta ficticia. El gráfico por grupo calcula porcentajes sobre el total de respuestas de ese grupo.
 - La base local aplica la tabla nueva al iniciar. Para un despliegue **del portal** con PostgreSQL, vuelve a ejecutar `npm run migrate` sobre la base del portal. Mantén esta base de demostración separada de la base nativa de Margen.
 - La [auditoría del repositorio principal](AUDITORIA-APP.md) documenta los datos que ya existen y la integración pendiente con cuentas reales.
